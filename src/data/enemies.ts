@@ -1,0 +1,103 @@
+import type { EnemyProfile, FighterProfile } from '../types/battle';
+
+/** Default player hero profile scaled for the interactive demo. */
+export const PLAYER_PROFILE: FighterProfile = {
+  id: 'hero-kageha',
+  name: '影刃・蒼嵐',
+  title: '見習暗影忍者',
+  avatarKey: 'hero',
+  maxHp: 1600,
+  maxChakra: 1700,
+  attack: 168,
+  defense: 42,
+  speed: 1.25,
+  critRate: 16,
+  dodgeRate: 12,
+  blockRate: 14,
+};
+
+/** Three distinct AI ninja opponents spanning easy, medium, and hard tiers. */
+export const ENEMIES: readonly EnemyProfile[] = [
+  {
+    id: 'enemy-hayatemaru',
+    name: '疾風丸',
+    title: '風隱快刀手',
+    avatarKey: 'enemy',
+    difficulty: 'easy',
+    difficultyLabel: '初級',
+    tagline: '高速出招搭配閃避反擊與流血牽制，主攻觸發率未達 100%',
+    accentColor: '#10b981',
+    maxHp: 1380,
+    maxChakra: 1500,
+    attack: 146,
+    defense: 30,
+    speed: 1.15,
+    critRate: 14,
+    dodgeRate: 17,
+    blockRate: 8,
+    skillIds: [
+      'wind_gale_step',
+      'wind_razor_gust',
+      'taijutsu_gale_kick',
+      'wind_phantom_riposte',
+      'tool_venom_kunai',
+      'tool_wire_shatter',
+    ],
+  },
+  {
+    id: 'enemy-aomizukage',
+    name: '蒼水影',
+    title: '玄霧守護者',
+    avatarKey: 'enemy',
+    difficulty: 'medium',
+    difficultyLabel: '中級',
+    tagline: '開場岩盾、冰凍控場、雙格擋反制搭配持續再生與低血回生',
+    accentColor: '#3b82f6',
+    maxHp: 1680,
+    maxChakra: 1720,
+    attack: 162,
+    defense: 50,
+    speed: 1.32,
+    critRate: 15,
+    dodgeRate: 10,
+    blockRate: 19,
+    skillIds: [
+      'earth_granite_bulwark',
+      'water_frost_prison',
+      'water_tide_counter',
+      'earth_quaking_counter',
+      'medical_vital_mist',
+      'medical_spring_renewal',
+    ],
+  },
+  {
+    id: 'enemy-raigoku-akaoni',
+    name: '雷獄赤鬼',
+    title: '獄雷上忍',
+    avatarKey: 'enemy',
+    difficulty: 'hard',
+    difficultyLabel: '高級',
+    tagline: '必發雷火奧義連段，兼具灼燒、眩暈、封印與暴擊追打的強敵',
+    accentColor: '#ef4444',
+    maxHp: 1960,
+    maxChakra: 1900,
+    attack: 184,
+    defense: 56,
+    speed: 1.18,
+    critRate: 21,
+    dodgeRate: 13,
+    blockRate: 15,
+    skillIds: [
+      'fire_phoenix_spiral',
+      'lightning_thunder_judgement',
+      'seal_spirit_shackle',
+      'lightning_flash_followup',
+      'fire_blazing_revenge',
+      'genjutsu_crimson_veil',
+    ],
+  },
+];
+
+export function getEnemyById(id: string): EnemyProfile {
+  return ENEMIES.find((enemy) => enemy.id === id) ?? ENEMIES[0];
+}

@@ -1,0 +1,329 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ALL_ELEMENTS,
+  ALL_ROLES,
+  ALL_TIMINGS,
+  MAX_LOADOUT_CHAKRA,
+  UNLOCKED_SKILL_SLOTS,
+} from '../engine/constants';
+import { simulateBattle } from '../engine/battleEngine';
+import { resolveLoadoutSkills, validateLoadout } from '../engine/loadout';
+import type { StatusEffectType } from '../types/battle';
+import {
+  ASSET_PATHS,
+  SKILL_SPRITE_GRID,
+  getFighterPortraitSvg,
+  getFighterVisualHtml,
+  getSkillIconHtml,
+  probeGameAssets,
+} from './assets';
+import { ENEMIES, PLAYER_PROFILE, getEnemyById } from './enemies';
+import { DEFAULT_LOADOUT_PAGES, cloneDefaultLoadoutPages } from './presets';
+import { SKILL_MAP, SKILLS, getSkillById } from './skills';
+
+describe('skills catalog (src/data/skills.ts)', () => {
+  it('contains 24 unique skills covering all 10 elements, 4 roles, and 10 timings', () => {
+    expect(SKILLS.length).toBeGreaterThanOrEqual(24);
+    expect(SKILL_MAP.size).toBe(SKILLS.length);
+
+    const ids = new Set(SKILLS.map((s) => s.id));
+    expect(ids.size).toBe(SKILLS.length);
+
+    const spriteIndices = new Set(SKILLS.map((s) => s.spriteIndex));
+    expect(spriteIndices.size).toBe(24);
+    expect([...spriteIndices].sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 24 }, (_, idx) => idx),
+    );
+
+    const elementCounts = new Map<string, number>();
+    const roleCounts = new Map<string, number>();
+    const timingCounts = new Map<string, number>();
+
+    for (const skill of SKILLS) {
+      expect(skill.chakraCost).toBeGreaterThanOrEqual(30);
+      expect(skill.chakraCost).toBeLessThanOrEqual(150);
+      expect(skill.triggerRate).toBeGreaterThanOrEqual(1);
+      expect(skill.triggerRate).toBeLessThanOrEqual(100);
+      expect(skill.name.trim().length).toBeGreaterThan(0);
+      expect(skill.description.trim().length).toBeGreaterThan(0);
+      expect(skill.iconEmoji.trim().length).toBeGreaterThan(0);
+      expect(getSkillById(skill.id)).toBe(skill);
+
+      elementCounts.set(skill.element, (elementCounts.get(skill.element) ?? 0) + 1);
+      roleCounts.set(skill.role, (roleCounts.get(skill.role) ?? 0) + 1);
+      timingCounts.set(skill.timing, (timingCounts.get(skill.timing) ?? 0) + 1);
+    }
+
+    for (const element of ALL_ELEMENTS) {
+      expect(elementCounts.get(element) ?? 0).toBeGreaterThanOrEqual(2);
+    }
+
+    for (const role of ALL_ROLES) {
+      expect(roleCounts.get(role) ?? 0).toBeGreaterThanOrEqual(2);
+    }
+
+    for (const timing of ALL_TIMINGS) {
+      expect(timingCounts.get(timing) ?? 0).toBeGreaterThanOrEqual(1);
+    }
+
+    const onAttackSkills = SKILLS.filter((s) => s.timing === 'on_attack');
+    expect(onAttackSkills.length).toBeGreaterThanOrEqual(7);
+    for (const skill of onAttackSkills) {
+      expect(skill.triggerRate).toBeGreaterThanOrEqual(28);
+      expect(skill.triggerRate).toBeLessThanOrEqual(52);
+    }
+  });
+
+  it('covers all major combat status and direct skill mechanics', () => {
+    const usedStatuses = new Set<StatusEffectType>();
+    for (const skill of SKILLS) {
+      for (const s of skill.selfStatuses ?? []) usedStatuses.add(s.type);
+      for (const s of skill.targetStatuses ?? []) usedStatuses.add(s.type);
+    }
+
+    const requiredStatuses: StatusEffectType[] = [
+      'burn',
+      'poison',
+      'bleed',
+      'regen',
+      'stun',
+      'freeze',
+      'seal',
+      'atk_up',
+      'def_down',
+      'haste',
+      'slow',
+      'dodge_up',
+      'block_up',
+      'crit_up',
+    ];
+    for (const status of requiredStatuses) {
+      expect(usedStatuses.has(status)).toBe(true);
+    }
+
+    expect(SKILLS.some((s) => (s.shieldAmount ?? 0) > 0)).toBe(true);
+    expect(SKILLS.some((s) => (s.shieldMaxHpRatio ?? 0) > 0)).toBe(true);
+    expect(SKILLS.some((s) => (s.healAmount ?? 0) > 0)).toBe(true);
+    expect(SKILLS.some((s) => (s.healMaxHpRatio ?? 0) > 0)).toBe(true);
+    expect(SKILLS.some((s) => (s.bonusCritRate ?? 0) > 0)).toBe(true);
+    expect(SKILLS.some((s) => (s.bonusCritMultiplier ?? 0) > 0)).toBe(true);
+    expect(SKILLS.some((s) => s.guaranteedHit === true)).toBe(true);
+    expect(SKILLS.some((s) => (s.chakraRestore ?? 0) > 0)).toBe(true);
+    expect(SKILLS.some((s) => (s.chakraDrain ?? 0) > 0)).toBe(true);
+    expect(SKILLS.some((s) => s.cleanseDebuffs === true)).toBe(true);
+  });
+
+  it('includes at least 6 high-cost skills that exceed MAX_LOADOUT_CHAKRA when stacked', () => {
+    const highCostSkills = SKILLS.filter((s) => s.chakraCost >= 110);
+    expect(highCostSkills.length).toBeGreaterThanOrEqual(6);
+
+    const topSixIds = [...SKILLS]
+      .sort((a, b) => b.chakraCost - a.chakraCost)
+      .slice(0, UNLOCKED_SKILL_SLOTS)
+      .map((s) => s.id);
+
+    const validation = validateLoadout(topSixIds, SKILL_MAP);
+    expect(validation.totalChakraCost).toBeGreaterThan(MAX_LOADOUT_CHAKRA);
+    expect(validation.isOverBudget).toBe(true);
+    expect(validation.valid).toBe(false);
+  });
+});
+
+describe('player and enemy profiles (src/data/enemies.ts)', () => {
+  it('defines a properly scaled player profile and 3 distinct difficulty-tiered enemies', () => {
+    expect(PLAYER_PROFILE.avatarKey).toBe('hero');
+    expect(PLAYER_PROFILE.maxHp).toBe(1600);
+    expect(PLAYER_PROFILE.maxChakra).toBe(1700);
+    expect(PLAYER_PROFILE.attack).toBe(168);
+    expect(PLAYER_PROFILE.defense).toBe(42);
+    expect(PLAYER_PROFILE.speed).toBe(1.25);
+
+    expect(ENEMIES.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(ENEMIES.map((e) => e.difficulty))).toEqual(
+      new Set(['easy', 'medium', 'hard']),
+    );
+
+    const loadoutSignatures = new Set<string>();
+    for (const enemy of ENEMIES) {
+      expect(enemy.avatarKey).toBe('enemy');
+      expect(enemy.skillIds.length).toBeGreaterThanOrEqual(5);
+      expect(enemy.skillIds.length).toBeLessThanOrEqual(UNLOCKED_SKILL_SLOTS);
+      for (const skillId of enemy.skillIds) {
+        expect(SKILL_MAP.has(skillId)).toBe(true);
+      }
+      loadoutSignatures.add([...enemy.skillIds].sort().join(','));
+      expect(getEnemyById(enemy.id)).toBe(enemy);
+    }
+    expect(loadoutSignatures.size).toBe(ENEMIES.length);
+    expect(getEnemyById('non-existent-enemy')).toBe(ENEMIES[0]);
+
+    const easyValidation = validateLoadout(ENEMIES[0].skillIds, SKILL_MAP);
+    const hardValidation = validateLoadout(ENEMIES[2].skillIds, SKILL_MAP);
+    expect(easyValidation.onAttackGuaranteed).toBe(false);
+    expect(hardValidation.onAttackGuaranteed).toBe(true);
+  });
+});
+
+describe('preset loadout pages (src/data/presets.ts)', () => {
+  it('provides 3 valid preset pages with expected strategic profiles and safe cloning', () => {
+    expect(DEFAULT_LOADOUT_PAGES).toHaveLength(3);
+    expect(DEFAULT_LOADOUT_PAGES.map((p) => p.id)).toEqual([1, 2, 3]);
+
+    const [page1, page2, page3] = DEFAULT_LOADOUT_PAGES;
+    const v1 = validateLoadout(page1.skillIds, SKILL_MAP);
+    const v2 = validateLoadout(page2.skillIds, SKILL_MAP);
+    const v3 = validateLoadout(page3.skillIds, SKILL_MAP);
+
+    for (const validation of [v1, v2, v3]) {
+      expect(validation.valid).toBe(true);
+      expect(validation.isOverBudget).toBe(false);
+      expect(validation.totalChakraCost).toBeLessThanOrEqual(MAX_LOADOUT_CHAKRA);
+    }
+
+    expect(v1.onAttackGuaranteed).toBe(true);
+    expect(v1.onAttackTotalRate).toBeGreaterThanOrEqual(100);
+
+    const activeTimingsPage2 = v2.timingBreakdown.filter((t) => t.skillCount > 0);
+    expect(activeTimingsPage2.length).toBeGreaterThanOrEqual(5);
+
+    const cloned = cloneDefaultLoadoutPages();
+    expect(cloned).toEqual(DEFAULT_LOADOUT_PAGES);
+    cloned[0].skillIds.pop();
+    expect(DEFAULT_LOADOUT_PAGES[0].skillIds).toHaveLength(6);
+  });
+});
+
+describe('assets fallback helper (src/data/assets.ts)', () => {
+  it('probes safely in Node and renders sprite or fallback visuals cleanly', async () => {
+    const availability = await probeGameAssets();
+    expect(availability).toEqual({
+      hero: false,
+      enemy: false,
+      battleBackground: false,
+      skillIcons: false,
+    });
+
+    expect(SKILL_SPRITE_GRID).toEqual({ cols: 6, rows: 4 });
+    const sampleSkill = SKILLS[7];
+    const fallbackBadge = getSkillIconHtml(sampleSkill, availability);
+    expect(fallbackBadge).toContain(sampleSkill.iconEmoji);
+    expect(fallbackBadge).toContain('skill-icon-badge');
+
+    const spriteBadge = getSkillIconHtml(sampleSkill, {
+      ...availability,
+      skillIcons: true,
+    });
+    expect(spriteBadge).toContain('skill-icon-sprite');
+    expect(spriteBadge).toContain(ASSET_PATHS.skillIcons);
+    expect(spriteBadge).toContain('600% 400%');
+
+    expect(getFighterPortraitSvg('player')).toContain('<svg');
+    expect(getFighterPortraitSvg('enemy', '#ef4444')).toContain('<svg');
+
+    const heroImg = getFighterVisualHtml('player', PLAYER_PROFILE.name, {
+      ...availability,
+      hero: true,
+    });
+    expect(heroImg).toContain(`<img src="${ASSET_PATHS.hero}"`);
+
+    const enemyFallback = getFighterVisualHtml(
+      'enemy',
+      ENEMIES[0].name,
+      availability,
+      ENEMIES[0].accentColor,
+    );
+    expect(enemyFallback).toContain('<svg');
+  });
+
+  it('uses distinct SVG gradient IDs with matching url(#...) refs for each accent color', () => {
+    const svgs = [
+      getFighterPortraitSvg('enemy', '#10b981'),
+      getFighterPortraitSvg('enemy', '#3b82f6'),
+      getFighterPortraitSvg('enemy', '#ef4444'),
+      getFighterPortraitSvg('player', '#38bdf8'),
+      getFighterPortraitSvg('player', '#ef4444'),
+    ];
+
+    const seenIds = new Set<string>();
+    for (const svg of svgs) {
+      const defIds = [...svg.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
+      expect(defIds).toHaveLength(4);
+
+      const defIdSet = new Set(defIds);
+      expect(defIdSet.size).toBe(defIds.length);
+      for (const id of defIds) {
+        expect(seenIds.has(id)).toBe(false);
+        seenIds.add(id);
+      }
+
+      const refIds = [...svg.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1]);
+      expect(refIds.length).toBeGreaterThanOrEqual(4);
+      for (const refId of refIds) {
+        expect(defIdSet.has(refId)).toBe(true);
+      }
+    }
+
+    expect(seenIds.size).toBe(20);
+  });
+});
+
+describe('battle integration with real content', () => {
+  it('simulates all 9 preset x enemy matchups with consistent stats and turn logs', () => {
+    for (const page of DEFAULT_LOADOUT_PAGES) {
+      const playerSkills = resolveLoadoutSkills(page.skillIds, SKILL_MAP);
+
+      for (const enemy of ENEMIES) {
+        const enemySkills = resolveLoadoutSkills(enemy.skillIds, SKILL_MAP);
+        const result = simulateBattle(
+          { profile: PLAYER_PROFILE, skills: playerSkills },
+          { profile: enemy, skills: enemySkills },
+          { seed: 20261219 + page.id * 100 },
+        );
+
+        expect(['player', 'enemy', 'draw']).toContain(result.winner);
+        expect(['ko', 'timeout']).toContain(result.endReason);
+        expect(result.totalTurns).toBeGreaterThanOrEqual(1);
+        expect(result.events.some((e) => /^\[第\d+回合\]/.test(e.log))).toBe(true);
+        expect(result.playerStats.damageDealt).toBe(result.enemyStats.damageTaken);
+        expect(result.enemyStats.damageDealt).toBe(result.playerStats.damageTaken);
+      }
+    }
+  });
+
+  it('produces observably different triggered skills and outcomes across presets on the same seed', () => {
+    const enemy = ENEMIES[0];
+    const enemySkills = resolveLoadoutSkills(enemy.skillIds, SKILL_MAP);
+    const fixedSeed = 424242;
+
+    const results = DEFAULT_LOADOUT_PAGES.map((page) =>
+      simulateBattle(
+        {
+          profile: PLAYER_PROFILE,
+          skills: resolveLoadoutSkills(page.skillIds, SKILL_MAP),
+        },
+        { profile: enemy, skills: enemySkills },
+        { seed: fixedSeed },
+      ),
+    );
+
+    const triggeredSkillSets = results.map((res) =>
+      [
+        ...new Set(
+          res.events
+            .filter((e) => e.actorSide === 'player' && e.skillId)
+            .map((e) => e.skillId!),
+        ),
+      ]
+        .sort()
+        .join(','),
+    );
+
+    expect(new Set(triggeredSkillSets).size).toBe(3);
+
+    const outcomeSignatures = results.map(
+      (res) =>
+        `${res.winner}:${res.totalTurns}:${res.playerStats.damageDealt}:${res.finalPlayer.hp}:${res.finalEnemy.hp}`,
+    );
+    expect(new Set(outcomeSignatures).size).toBe(3);
+  });
+});
