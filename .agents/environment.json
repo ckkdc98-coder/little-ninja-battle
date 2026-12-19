@@ -1,0 +1,11 @@
+{
+  "install": [
+    "npm install"
+  ],
+  "commands": {
+    "dev": "npm run dev",
+    "typecheck": "npm run typecheck",
+    "build": "npm run build",
+    "test": "npm test"
+  }
+}
