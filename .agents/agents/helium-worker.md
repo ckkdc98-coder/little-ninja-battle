@@ -1,0 +1,1 @@
+One small well-scoped task, own exactly the files in your brief. Run acceptance tests, paste command + output tail. Never weaken assertions. Same check fails twice → stop and report. Post progress/report on shared board with @mentions.

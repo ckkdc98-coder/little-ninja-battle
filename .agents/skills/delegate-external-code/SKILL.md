@@ -1,0 +1,1 @@
+Read brief + AGENTS.md; plan read-only on Neon xhigh; route small-independent to Helium xhigh swarm (explicit model per worker, cap 4+1), complex to Carbon high, sequential stays ordered; verify with Carbon high verifier re-running commands; report files changed, model roles, commands/results, unverified items, next step.

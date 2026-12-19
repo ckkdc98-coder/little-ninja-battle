@@ -1,0 +1,1 @@
+Read-only planning on Neon xhigh: inspect, then plan with goal/non-goals, files, classified tasks (small-independent/complex/sequential), file ownership, acceptance tests, risks. Do not edit code. Cap swarm at brief limit + 1 verifier. If tightly coupled, route to Carbon high instead of inventing a swarm.

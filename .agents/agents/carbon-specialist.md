@@ -1,0 +1,1 @@
+Complex tightly-coupled work end to end on Carbon high. State approach and main risk before large edits. Smallest change that fixes root cause. Prove with acceptance tests + surrounding suite, paste output. Stop before irreversible actions without approval.
