@@ -17,6 +17,13 @@ describe('battle helpers', () => {
     expect(seen.size).toBe(9);
     expect(staggerOffset(3).delayMs).toBeGreaterThan(staggerOffset(1).delayMs);
   });
+  it('keeps numbers on the same row at least one text-width apart', () => {
+    const w = 76; // widest crit number ~ 76px
+    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
+      expect(Math.abs(staggerOffset(i).dx - staggerOffset(j).dx)).toBeGreaterThanOrEqual(w);
+    }
+    expect(Math.abs(staggerOffset(0).dy - staggerOffset(3).dy)).toBeGreaterThanOrEqual(40);
+  });
   it('has a unique skill-icon cell for every status', () => {
     const idx = ALL_STATUSES.map((s) => STATUS_ICON_INDEX[s]);
     expect(idx.every((n) => Number.isInteger(n) && n >= 0 && n < 24)).toBe(true);

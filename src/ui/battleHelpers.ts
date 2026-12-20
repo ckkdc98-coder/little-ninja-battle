@@ -18,9 +18,9 @@ export function formatLogLine(raw: string): string {
 export function staggerOffset(activeCount: number): { dx: number; dy: number; delayMs: number } {
   const slot = Math.max(0, activeCount);
   const col = slot % 3; // 0,1,2 -> centre, left, right
-  const dx = [0, -34, 34][col];
-  const dy = -Math.floor(slot / 3) * 26 - (col === 0 ? 0 : 12);
-  return { dx, dy, delayMs: slot * 140 };
+  const dx = [0, -78, 78][col];
+  const dy = -Math.floor(slot / 3) * 44 - (col === 0 ? 0 : 16);
+  return { dx, dy, delayMs: slot * 200 };
 }
 
 /** skill-icons2 cell used to draw each status effect icon (no emoji). */
