@@ -190,6 +190,7 @@ export function mountBattleView(container: HTMLElement, options: BattleViewOptio
     const off = staggerOffset(activeNums[side]);
     activeNums[side] += 1;
     const c = centerOf(side);
+    c.x = wraps[side].offsetLeft; // rest position: numbers don't follow a dashing attacker onto the target's numbers
     const el = document.createElement('div');
     el.className = `bv-float is-${kind}`;
     el.textContent = text;
