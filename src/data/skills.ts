@@ -7,7 +7,7 @@ import { createSkillMap } from '../engine/loadout';
  * - Covers all 4 tactical roles (attack / control / support / heal)
  * - Covers all 10 trigger timings (including 8 `on_attack` skills for >=100% stacking)
  * - Chakra costs strictly inside 30–150; top 6 cost 758 (> MAX_LOADOUT_CHAKRA 580)
- * - Semantic `spriteIndex` 0–8 mapped onto the 3x3 `assets/skill-icons.jpg` grid
+ * - Unique `spriteIndex` 0–23 mapped onto the 6x4 `assets/skill-icons2.jpg` grid (one icon per skill)
  */
 export const SKILLS: readonly SkillDefinition[] = [
   {
@@ -43,7 +43,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '捲起火羽漩渦造成 185% 重擊（暴擊率 +14%、暴擊倍率 +25%），必定附加 2 回合【灼燒】。',
     iconEmoji: '🐦',
-    spriteIndex: 0,
+    spriteIndex: 1,
   },
   {
     id: 'fire_blazing_revenge',
@@ -63,7 +63,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '受擊後引爆火印反擊造成 95% 傷害，自身獲得 2 回合【攻擊提升】，並有 80% 機率灼燒敵人。',
     iconEmoji: '🌋',
-    spriteIndex: 0,
+    spriteIndex: 2,
   },
   {
     id: 'water_frost_prison',
@@ -81,7 +81,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '釋放急凍水牢造成 128% 傷害，70% 機率使敵人【冰凍】1 回合並必定附加【減速】。',
     iconEmoji: '❄️',
-    spriteIndex: 8,
+    spriteIndex: 5,
   },
   {
     id: 'water_mirror_barrier',
@@ -99,7 +99,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '開場展開水鏡結界，獲得 22% 最大生命護盾、3 回合【格擋提升】與 2 回合【再生】。',
     iconEmoji: '🫧',
-    spriteIndex: 1,
+    spriteIndex: 3,
   },
   {
     id: 'water_tide_counter',
@@ -117,7 +117,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '格擋後順勢反打造成 88% 傷害、獲得 95 點護盾，並使敵人陷入 2 回合【減速】。',
     iconEmoji: '🌊',
-    spriteIndex: 1,
+    spriteIndex: 4,
   },
   {
     id: 'earth_granite_bulwark',
@@ -135,7 +135,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '開場凝聚厚重岩盾，獲得 180 + 14% 最大生命護盾與 3 回合【格擋提升】22%。',
     iconEmoji: '🪨',
-    spriteIndex: 4,
+    spriteIndex: 10,
   },
   {
     id: 'earth_quaking_counter',
@@ -153,7 +153,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '格擋後震裂地面造成 102% 傷害，附加 2 回合【破甲】，並有 45% 機率【眩暈】敵人。',
     iconEmoji: '⛰️',
-    spriteIndex: 4,
+    spriteIndex: 11,
   },
   {
     id: 'lightning_arc_thrust',
@@ -168,7 +168,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     bonusCritRate: 18,
     description: '疾雷貫穿突刺，必中無法閃避，造成 148% 傷害且暴擊率提升 18%。',
     iconEmoji: '⚡',
-    spriteIndex: 2,
+    spriteIndex: 6,
   },
   {
     id: 'lightning_thunder_judgement',
@@ -187,7 +187,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '引落天雷必中造成 178% 傷害（暴擊倍率 +30%），55% 機率使敵人【眩暈】1 回合。',
     iconEmoji: '🌩️',
-    spriteIndex: 2,
+    spriteIndex: 22,
   },
   {
     id: 'lightning_flash_followup',
@@ -206,7 +206,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '打出暴擊時發動必中雷擊追打，造成 105% 傷害（暴擊率 +25%）並附加 2 回合【破甲】。',
     iconEmoji: '✨',
-    spriteIndex: 2,
+    spriteIndex: 7,
   },
   {
     id: 'wind_gale_step',
@@ -223,7 +223,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '回合開始時踏風提速，獲得 2 回合【加速】22% 與【閃避提升】14%。',
     iconEmoji: '🌪️',
-    spriteIndex: 3,
+    spriteIndex: 21,
   },
   {
     id: 'wind_razor_gust',
@@ -240,7 +240,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '揮出密集真空風刃造成 144% 傷害（暴擊率 +12%），85% 機率引發 3 回合【流血】。',
     iconEmoji: '🍃',
-    spriteIndex: 3,
+    spriteIndex: 9,
   },
   {
     id: 'wind_phantom_riposte',
@@ -261,7 +261,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '成功閃避後必中斬返造成 108% 傷害，自身【加速】1 回合並有 75% 機率附加【流血】。',
     iconEmoji: '💨',
-    spriteIndex: 3,
+    spriteIndex: 17,
   },
   {
     id: 'taijutsu_crimson_surge',
@@ -278,7 +278,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '攻擊前激發鬥氣，獲得 2 回合【攻擊提升】24% 與【暴擊提升】16%。',
     iconEmoji: '🥋',
-    spriteIndex: 0,
+    spriteIndex: 19,
   },
   {
     id: 'taijutsu_gale_kick',
@@ -295,7 +295,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '高速體術連踢造成 142% 傷害（暴擊率 +16%），並令自身獲得 1 回合【加速】。',
     iconEmoji: '🦵',
-    spriteIndex: 3,
+    spriteIndex: 23,
   },
   {
     id: 'tool_venom_kunai',
@@ -312,7 +312,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '主攻擊命中後投擲毒針追擊造成 72% 傷害，90% 機率令敵人【中毒】3 回合。',
     iconEmoji: '🎯',
-    spriteIndex: 7,
+    spriteIndex: 13,
   },
   {
     id: 'tool_wire_shatter',
@@ -349,7 +349,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '貼上咒印造成 118% 傷害、吸除敵方 110 查克拉，85% 機率【封印】敵方 2 回合。',
     iconEmoji: '📜',
-    spriteIndex: 6,
+    spriteIndex: 15,
   },
   {
     id: 'seal_karma_drain',
@@ -368,7 +368,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '命中後奪取敵方 140 查克拉並為自身回復 85 查克拉，60% 機率附加 1 回合【封印】。',
     iconEmoji: '⛓️',
-    spriteIndex: 6,
+    spriteIndex: 18,
   },
   {
     id: 'genjutsu_crimson_veil',
@@ -388,7 +388,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '受擊時擾亂敵方感知，自身獲得【閃避提升】，使敵方【破甲】並有 65% 機率【封印】。',
     iconEmoji: '👁️',
-    spriteIndex: 6,
+    spriteIndex: 16,
   },
   {
     id: 'genjutsu_mirror_insight',
@@ -406,7 +406,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '回合開始時凝神回流查克拉 120 點，並獲得 2 回合【暴擊提升】與【攻擊提升】。',
     iconEmoji: '🔮',
-    spriteIndex: 6,
+    spriteIndex: 14,
   },
   {
     id: 'medical_spring_renewal',
@@ -426,7 +426,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '生命低於 45% 時緊急觸發（限 1 次）：淨化負面狀態，回復 240 + 22% 生命並獲得 3 回合【再生】。',
     iconEmoji: '💚',
-    spriteIndex: 5,
+    spriteIndex: 12,
   },
   {
     id: 'medical_vital_mist',
@@ -445,7 +445,7 @@ export const SKILLS: readonly SkillDefinition[] = [
     ],
     description: '回合開始時釋放療霧，淨化自身負面狀態，回復 110 + 10% 生命並獲得 2 回合【再生】。',
     iconEmoji: '🌿',
-    spriteIndex: 5,
+    spriteIndex: 20,
   },
 ];
 

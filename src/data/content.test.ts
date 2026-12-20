@@ -11,7 +11,8 @@ import { resolveLoadoutSkills, validateLoadout } from '../engine/loadout';
 import type { StatusEffectType } from '../types/battle';
 import {
   ASSET_PATHS,
-  SKILL_SPRITE_GRID,
+  SKILL_ICON_SHEET,
+  skillIconCss,
   getFighterPortraitSvg,
   getFighterVisualHtml,
   getSkillIconHtml,
@@ -29,8 +30,10 @@ describe('skills catalog (src/data/skills.ts)', () => {
     const ids = new Set(SKILLS.map((s) => s.id));
     expect(ids.size).toBe(SKILLS.length);
 
-    expect(SKILL_SPRITE_GRID).toEqual({ cols: 3, rows: 3 });
-    const expectedTileCount = SKILL_SPRITE_GRID.cols * SKILL_SPRITE_GRID.rows;
+    expect(SKILL_ICON_SHEET.cols).toBe(6);
+    expect(SKILL_ICON_SHEET.rows).toBe(4);
+    const expectedTileCount = SKILL_ICON_SHEET.cols * SKILL_ICON_SHEET.rows;
+    expect(SKILLS.length).toBe(expectedTileCount);
     const spriteIndices = new Set(SKILLS.map((s) => s.spriteIndex));
     for (const skill of SKILLS) {
       expect(Number.isInteger(skill.spriteIndex)).toBe(true);
@@ -209,39 +212,19 @@ describe('assets fallback helper (src/data/assets.ts)', () => {
       skillIcons: false,
     });
 
-    expect(SKILL_SPRITE_GRID).toEqual({ cols: 3, rows: 3 });
     const sampleSkill = SKILLS[7];
-    const fallbackBadge = getSkillIconHtml(sampleSkill, availability);
-    expect(fallbackBadge).toContain(sampleSkill.iconEmoji);
-    expect(fallbackBadge).toContain('skill-icon-badge');
-
-    const spriteBadge = getSkillIconHtml(sampleSkill, {
-      ...availability,
-      skillIcons: true,
-    });
-    expect(spriteBadge).toContain('skill-icon-sprite');
-    expect(spriteBadge).toContain(ASSET_PATHS.skillIcons);
-    expect(spriteBadge).toContain('background-size:414.1176% 414.1176%');
-    expect(spriteBadge).not.toContain('background-position:0.0000% 0.0000%');
-    expect(spriteBadge).not.toContain('background-position:0% 0%');
+    const badge = getSkillIconHtml(sampleSkill, availability);
+    expect(badge).toContain('skill-icon-sprite');
+    expect(badge).toContain('skill-icons2.jpg');
+    expect(badge).not.toContain(sampleSkill.iconEmoji);
 
     const tilePositions = new Set<string>();
-    for (let tileIdx = 0; tileIdx < 9; tileIdx++) {
-      const tileSkill = SKILLS.find((s) => s.spriteIndex === tileIdx);
-      expect(tileSkill).toBeDefined();
-      const html = getSkillIconHtml(tileSkill!, {
-        ...availability,
-        skillIcons: true,
-      });
-      expect(html).toContain('background-size:414.1176% 414.1176%');
-      const posMatch = html.match(/background-position:([^;]+);/);
-      expect(posMatch).not.toBeNull();
-      const pos = posMatch![1];
-      expect(pos).not.toBe('0.0000% 0.0000%');
-      expect(pos).not.toBe('0% 0%');
-      tilePositions.add(pos);
+    for (const skill of SKILLS) {
+      const css = skillIconCss(skill.spriteIndex);
+      expect(css).toContain('background-size:659.542% 439.695%');
+      tilePositions.add(css.match(/background-position:([^;]+);/)![1]);
     }
-    expect(tilePositions.size).toBe(9);
+    expect(tilePositions.size).toBe(24);
 
     expect(getFighterPortraitSvg('player')).toContain('<svg');
     expect(getFighterPortraitSvg('enemy', '#ef4444')).toContain('<svg');

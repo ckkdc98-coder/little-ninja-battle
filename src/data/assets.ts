@@ -7,6 +7,7 @@ export const ASSET_PATHS = {
   enemy: './assets/enemy-ninja.jpg',
   battleBackground: './assets/battle-background.jpg',
   skillIcons: './assets/skill-icons.jpg',
+  battleBackground2: './assets/battle-background2.jpg',
 } as const;
 
 /** Sprite sheet grid layout for `assets/skill-icons.jpg` (3x3 = 9 glossy icons). */
@@ -261,40 +262,34 @@ export function probeGameAssets(): Promise<AssetAvailability> {
   return cachedProbePromise;
 }
 
-/**
- * Renders either a measured 3x3 sprite crop from `assets/skill-icons.jpg` when present,
- * or a styled elemental emoji badge fallback.
- */
+/** skill-icons2.jpg: 1728x1152, 6 columns x 4 rows = 24 unique icons, row-major. */
+export const SKILL_ICON_SHEET = { file: './assets/skill-icons2.jpg', width: 1728, height: 1152, cols: 6, rows: 4, crop: 262 } as const;
+
+/** CSS (background-*) that crops icon `index` (0..23) from skill-icons2.jpg. */
+export function skillIconCss(index: number): string {
+  const { width, height, cols, rows, crop, file } = SKILL_ICON_SHEET;
+  const i = Math.max(0, Math.min(cols * rows - 1, Math.floor(Number.isFinite(index) ? index : 0)));
+  const tw = width / cols;
+  const th = height / rows;
+  const cx = (i % cols) * tw + tw / 2;
+  const cy = Math.floor(i / cols) * th + th / 2;
+  const x0 = Math.max(0, Math.min(width - crop, cx - crop / 2));
+  const y0 = Math.max(0, Math.min(height - crop, cy - crop / 2));
+  const posX = (x0 / (width - crop)) * 100;
+  const posY = (y0 / (height - crop)) * 100;
+  return `background-image:url('${file}');background-size:${((width / crop) * 100).toFixed(3)}% ${((height / crop) * 100).toFixed(3)}%;background-position:${posX.toFixed(3)}% ${posY.toFixed(3)}%;background-repeat:no-repeat;`;
+}
+
+/** Renders a skill icon cropped from skill-icons2.jpg (each of the 24 skills has its own unique cell). */
 export function getSkillIconHtml(
   skill: SkillDefinition,
-  assets: AssetAvailability,
+  _assets?: AssetAvailability,
   sizeClass = 'w-10 h-10',
 ): string {
   const safeName = escapeHtml(skill.name);
   const safeSize = escapeHtml(sizeClass);
   const elementColor = ELEMENT_META[skill.element]?.color ?? '#94a3b8';
-
-  if (assets.skillIcons) {
-    const rawIndex = Number.isFinite(skill.spriteIndex)
-      ? Math.floor(skill.spriteIndex)
-      : 0;
-    const tileIndex = Math.max(
-      0,
-      Math.min(SKILL_SPRITE_TILES.length - 1, rawIndex),
-    );
-    const tile = SKILL_SPRITE_TILES[tileIndex] ?? SKILL_SPRITE_TILES[0];
-    const maxOffset = SKILL_SPRITE_SHEET_SIZE - SKILL_SPRITE_CROP_SIZE;
-    const scalePct = (SKILL_SPRITE_SHEET_SIZE / SKILL_SPRITE_CROP_SIZE) * 100;
-    const x0 = Math.max(0, Math.min(maxOffset, tile.cx - SKILL_SPRITE_CROP_SIZE / 2));
-    const y0 = Math.max(0, Math.min(maxOffset, tile.cy - SKILL_SPRITE_CROP_SIZE / 2));
-    const posX = (x0 / maxOffset) * 100;
-    const posY = (y0 / maxOffset) * 100;
-
-    return `<span class="skill-icon-sprite inline-block rounded-lg overflow-hidden shrink-0 ${safeSize}" role="img" aria-label="${safeName}" style="background-image:url('${ASSET_PATHS.skillIcons}');background-size:${scalePct.toFixed(4)}% ${scalePct.toFixed(4)}%;background-position:${posX.toFixed(4)}% ${posY.toFixed(4)}%;background-repeat:no-repeat;border:1.5px solid ${elementColor}cc;box-shadow:0 3px 10px rgba(0,0,0,0.45), 0 0 10px ${elementColor}33;"></span>`;
-  }
-
-  const safeEmoji = escapeHtml(skill.iconEmoji);
-  return `<span class="skill-icon-badge inline-flex items-center justify-center rounded-lg shrink-0 select-none ${safeSize}" role="img" aria-label="${safeName}" style="background:radial-gradient(circle at 30% 25%, ${elementColor}4a, ${elementColor}1a 70%, rgba(15,23,42,0.92));border:1px solid ${elementColor}99;box-shadow:inset 0 1px 0 rgba(255,255,255,0.2), 0 0 12px ${elementColor}33;">${safeEmoji}</span>`;
+  return `<span class="skill-icon-sprite inline-block rounded-lg overflow-hidden shrink-0 ${safeSize}" role="img" aria-label="${safeName}" style="${skillIconCss(skill.spriteIndex)}border:1.5px solid ${elementColor}cc;box-shadow:0 2px 8px rgba(0,0,0,0.45);"></span>`;
 }
 
 /**

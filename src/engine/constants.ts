@@ -9,17 +9,17 @@ import type {
   TriggerTiming,
 } from '../types/battle';
 
-/** Total visual skill slots in the loadout bar (6 unlocked + 4 locked). */
+/** Total visual skill slots in the loadout bar (all 10 open). */
 export const TOTAL_SKILL_SLOTS = 10;
 
 /** Number of unlocked equippable skill slots in the demo. */
-export const UNLOCKED_SKILL_SLOTS = 6;
+export const UNLOCKED_SKILL_SLOTS = 10;
 
 /** Number of switchable loadout configuration pages. */
 export const LOADOUT_PAGE_COUNT = 3;
 
-/** Maximum combined chakra cost allowed across the 6 unlocked skill slots. */
-export const MAX_LOADOUT_CHAKRA = 580;
+/** Maximum combined chakra cost allowed across the 10 skill slots. */
+export const MAX_LOADOUT_CHAKRA = 900;
 
 /** Maximum turn count before timeout HP% tie-break resolution. */
 export const MAX_BATTLE_TURNS = 60;

@@ -872,7 +872,7 @@ describe('Battle Engine Core & Loadout Validation', () => {
     );
   });
 
-  it('11. Loadout validation enforces 1..6 unlocked slots (of 10), uniqueness, <= 580 chakra budget, and per-timing probabilities', () => {
+  it('11. Loadout validation enforces 1..10 unlocked slots (of 10), uniqueness, <= 900 chakra budget, and per-timing probabilities', () => {
     const pool: SkillDefinition[] = [
       makeSkill({ id: 's1', name: '火炎斬', timing: 'on_attack', triggerRate: 60, chakraCost: 90 }),
       makeSkill({ id: 's2', name: '奔雷裂空', element: 'lightning', timing: 'on_attack', triggerRate: 45, chakraCost: 110 }),
@@ -881,6 +881,10 @@ describe('Battle Engine Core & Loadout Validation', () => {
       makeSkill({ id: 's5', name: '醫療掌', element: 'medical', role: 'heal', timing: 'low_hp', triggerRate: 100, chakraCost: 100, damageMultiplier: 0, healAmount: 260 }),
       makeSkill({ id: 's6', name: '封印鎖', element: 'seal', role: 'control', timing: 'on_hit', triggerRate: 50, chakraCost: 95, damageMultiplier: 0 }),
       makeSkill({ id: 's7', name: '究極奧義', element: 'fire', timing: 'on_attack', triggerRate: 100, chakraCost: 150 }),
+      makeSkill({ id: 's8', name: '大招八', element: 'earth', timing: 'on_hit', triggerRate: 30, chakraCost: 300 }),
+      makeSkill({ id: 's9', name: '小招九', element: 'water', timing: 'on_hit', triggerRate: 10, chakraCost: 30 }),
+      makeSkill({ id: 's10', name: '小招十', element: 'wind', timing: 'on_hit', triggerRate: 10, chakraCost: 30 }),
+      makeSkill({ id: 's11', name: '小招十一', element: 'fire', timing: 'on_hit', triggerRate: 10, chakraCost: 30 }),
     ];
     const map = createSkillMap(pool);
 
@@ -890,9 +894,9 @@ describe('Battle Engine Core & Loadout Validation', () => {
     expect(emptyRes.unlockedSlots).toBe(UNLOCKED_SKILL_SLOTS);
     expect(emptyRes.totalSlots).toBe(TOTAL_SKILL_SLOTS);
 
-    // > 6 skills -> invalid
+    // > 10 skills -> invalid
     const tooManyRes = validateLoadout(
-      ['s1', 's2', 's3', 's4', 's5', 's6', 's7'],
+      ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 's11'],
       map,
     );
     expect(tooManyRes.valid).toBe(false);
@@ -902,13 +906,13 @@ describe('Battle Engine Core & Loadout Validation', () => {
     expect(dupRes.valid).toBe(false);
     expect(dupRes.errors.some((msg) => msg.includes('重複'))).toBe(true);
 
-    // Over chakra budget (> 580): 90 + 110 + 95 + 100 + 95 + 150 = 640 > 580
+    // Over chakra budget (> 900): 640 + 300 = 940 > 900
     const overBudgetRes = validateLoadout(
-      ['s1', 's2', 's4', 's5', 's6', 's7'],
+      ['s1', 's2', 's4', 's5', 's6', 's7', 's8'],
       map,
     );
     expect(overBudgetRes.isOverBudget).toBe(true);
-    expect(overBudgetRes.totalChakraCost).toBe(640);
+    expect(overBudgetRes.totalChakraCost).toBe(940);
     expect(overBudgetRes.maxChakraBudget).toBe(MAX_LOADOUT_CHAKRA);
     expect(overBudgetRes.valid).toBe(false);
     expect(overBudgetRes.errors.some((msg) => msg.includes('超支'))).toBe(true);
