@@ -29,10 +29,16 @@ describe('skills catalog (src/data/skills.ts)', () => {
     const ids = new Set(SKILLS.map((s) => s.id));
     expect(ids.size).toBe(SKILLS.length);
 
+    expect(SKILL_SPRITE_GRID).toEqual({ cols: 3, rows: 3 });
+    const expectedTileCount = SKILL_SPRITE_GRID.cols * SKILL_SPRITE_GRID.rows;
     const spriteIndices = new Set(SKILLS.map((s) => s.spriteIndex));
-    expect(spriteIndices.size).toBe(24);
+    for (const skill of SKILLS) {
+      expect(Number.isInteger(skill.spriteIndex)).toBe(true);
+      expect(skill.spriteIndex).toBeGreaterThanOrEqual(0);
+      expect(skill.spriteIndex).toBeLessThan(expectedTileCount);
+    }
     expect([...spriteIndices].sort((a, b) => a - b)).toEqual(
-      Array.from({ length: 24 }, (_, idx) => idx),
+      Array.from({ length: expectedTileCount }, (_, idx) => idx),
     );
 
     const elementCounts = new Map<string, number>();
@@ -203,7 +209,7 @@ describe('assets fallback helper (src/data/assets.ts)', () => {
       skillIcons: false,
     });
 
-    expect(SKILL_SPRITE_GRID).toEqual({ cols: 6, rows: 4 });
+    expect(SKILL_SPRITE_GRID).toEqual({ cols: 3, rows: 3 });
     const sampleSkill = SKILLS[7];
     const fallbackBadge = getSkillIconHtml(sampleSkill, availability);
     expect(fallbackBadge).toContain(sampleSkill.iconEmoji);
@@ -215,7 +221,27 @@ describe('assets fallback helper (src/data/assets.ts)', () => {
     });
     expect(spriteBadge).toContain('skill-icon-sprite');
     expect(spriteBadge).toContain(ASSET_PATHS.skillIcons);
-    expect(spriteBadge).toContain('600% 400%');
+    expect(spriteBadge).toContain('background-size:414.1176% 414.1176%');
+    expect(spriteBadge).not.toContain('background-position:0.0000% 0.0000%');
+    expect(spriteBadge).not.toContain('background-position:0% 0%');
+
+    const tilePositions = new Set<string>();
+    for (let tileIdx = 0; tileIdx < 9; tileIdx++) {
+      const tileSkill = SKILLS.find((s) => s.spriteIndex === tileIdx);
+      expect(tileSkill).toBeDefined();
+      const html = getSkillIconHtml(tileSkill!, {
+        ...availability,
+        skillIcons: true,
+      });
+      expect(html).toContain('background-size:414.1176% 414.1176%');
+      const posMatch = html.match(/background-position:([^;]+);/);
+      expect(posMatch).not.toBeNull();
+      const pos = posMatch![1];
+      expect(pos).not.toBe('0.0000% 0.0000%');
+      expect(pos).not.toBe('0% 0%');
+      tilePositions.add(pos);
+    }
+    expect(tilePositions.size).toBe(9);
 
     expect(getFighterPortraitSvg('player')).toContain('<svg');
     expect(getFighterPortraitSvg('enemy', '#ef4444')).toContain('<svg');
@@ -225,6 +251,56 @@ describe('assets fallback helper (src/data/assets.ts)', () => {
       hero: true,
     });
     expect(heroImg).toContain(`<img src="${ASSET_PATHS.hero}"`);
+    expect(heroImg).toContain('fighter-avatar-img');
+    expect(heroImg).not.toContain('is-cutout');
+
+    const heroCutoutStage = getFighterVisualHtml(
+      'player',
+      PLAYER_PROFILE.name,
+      {
+        ...availability,
+        hero: true,
+        heroCutoutUrl: 'data:image/png;base64,HERO_CUTOUT',
+      },
+      undefined,
+      'stage',
+    );
+    expect(heroCutoutStage).toContain(
+      '<img src="data:image/png;base64,HERO_CUTOUT"',
+    );
+    expect(heroCutoutStage).toContain('fighter-stage-sprite');
+    expect(heroCutoutStage).toContain('is-cutout');
+
+    const enemyCutoutAvatar = getFighterVisualHtml(
+      'enemy',
+      ENEMIES[0].name,
+      {
+        ...availability,
+        enemy: true,
+        enemyCutoutUrl: 'data:image/png;base64,ENEMY_CUTOUT',
+      },
+      ENEMIES[0].accentColor,
+      'avatar',
+    );
+    expect(enemyCutoutAvatar).toContain(
+      '<img src="data:image/png;base64,ENEMY_CUTOUT"',
+    );
+    expect(enemyCutoutAvatar).toContain('fighter-avatar-img');
+    expect(enemyCutoutAvatar).toContain('is-cutout');
+
+    const enemyRawStage = getFighterVisualHtml(
+      'enemy',
+      ENEMIES[0].name,
+      {
+        ...availability,
+        enemy: true,
+      },
+      ENEMIES[0].accentColor,
+      'stage',
+    );
+    expect(enemyRawStage).toContain(`<img src="${ASSET_PATHS.enemy}"`);
+    expect(enemyRawStage).toContain('fighter-stage-sprite');
+    expect(enemyRawStage).not.toContain('is-cutout');
 
     const enemyFallback = getFighterVisualHtml(
       'enemy',
@@ -233,6 +309,15 @@ describe('assets fallback helper (src/data/assets.ts)', () => {
       ENEMIES[0].accentColor,
     );
     expect(enemyFallback).toContain('<svg');
+
+    const heroStageFallback = getFighterVisualHtml(
+      'player',
+      PLAYER_PROFILE.name,
+      availability,
+      '#38bdf8',
+      'stage',
+    );
+    expect(heroStageFallback).toContain('<svg');
   });
 
   it('uses distinct SVG gradient IDs with matching url(#...) refs for each accent color', () => {

@@ -200,9 +200,11 @@ select:focus-visible {
 .skill-icon-sprite {
   display: inline-block;
   border-radius: 10px;
+  background-color: #0b0f1a;
   background-repeat: no-repeat;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
   flex-shrink: 0;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
 .skill-icon-badge {
@@ -212,6 +214,14 @@ select:focus-visible {
   border-radius: 10px;
   flex-shrink: 0;
   line-height: 1;
+}
+
+.skill-icon-xs {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  font-size: 12px;
+  vertical-align: middle;
 }
 
 .skill-icon-sm {
@@ -245,6 +255,20 @@ select:focus-visible {
   height: 100%;
   object-fit: cover;
   object-position: top center;
+}
+
+.fighter-avatar-img {
+  object-fit: cover;
+  object-position: 50% 18%;
+}
+
+.fighter-avatar-img.is-cutout {
+  background: transparent;
+}
+
+.hero-avatar .fighter-avatar-img,
+.hud-player .hud-avatar .fighter-avatar-img {
+  transform: scaleX(-1);
 }
 
 /* ==========================================================================
@@ -1239,6 +1263,11 @@ select:focus-visible {
   background: linear-gradient(180deg, rgba(33, 44, 68, 0.95), rgba(17, 24, 39, 0.98));
 }
 
+.skill-tile:hover .skill-icon-sprite {
+  transform: scale(1.07);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.52);
+}
+
 .skill-tile:active {
   transform: scale(0.97);
 }
@@ -1831,13 +1860,43 @@ select:focus-visible {
 }
 
 .hud-player .hud-avatar {
+  background: radial-gradient(
+    circle at 50% 34%,
+    rgba(56, 189, 248, 0.34) 0%,
+    rgba(49, 46, 129, 0.56) 56%,
+    rgba(11, 15, 26, 0.96) 100%
+  );
   border-color: rgba(56, 189, 248, 0.72);
   box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
 }
 
 .hud-enemy .hud-avatar {
-  border-color: rgba(239, 68, 68, 0.72);
-  box-shadow: 0 0 12px rgba(239, 68, 68, 0.25);
+  background: radial-gradient(
+    circle at 50% 34%,
+    color-mix(in srgb, var(--enemy-accent, #ef4444) 40%, transparent) 0%,
+    rgba(30, 27, 75, 0.52) 56%,
+    rgba(11, 15, 26, 0.96) 100%
+  );
+  border-color: color-mix(in srgb, var(--enemy-accent, #ef4444) 76%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--enemy-accent, #ef4444) 30%, transparent);
+}
+
+.hero-avatar:has(.fighter-avatar-img.is-cutout) {
+  background: radial-gradient(
+    circle at 50% 34%,
+    rgba(56, 189, 248, 0.36) 0%,
+    rgba(49, 46, 129, 0.58) 54%,
+    rgba(11, 15, 26, 0.96) 100%
+  );
+}
+
+.enemy-avatar:has(.fighter-avatar-img.is-cutout) {
+  background: radial-gradient(
+    circle at 50% 34%,
+    color-mix(in srgb, var(--enemy-accent, #ef4444) 42%, transparent) 0%,
+    rgba(30, 27, 75, 0.54) 54%,
+    rgba(11, 15, 26, 0.96) 100%
+  );
 }
 
 .hud-bars-col {
@@ -2148,7 +2207,7 @@ select:focus-visible {
 /* --- Battle Arena Stage --- */
 .battle-stage {
   position: relative;
-  min-height: clamp(230px, 44vw, 330px);
+  min-height: clamp(250px, 46vw, 360px);
   border-radius: var(--radius-xl);
   border: 1px solid rgba(148, 163, 184, 0.25);
   overflow: hidden;
@@ -2182,7 +2241,7 @@ select:focus-visible {
 
 .battle-stage.has-bg-image {
   background-size: cover;
-  background-position: center;
+  background-position: center 62%;
   background-repeat: no-repeat;
 }
 
@@ -2192,12 +2251,16 @@ select:focus-visible {
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(11, 15, 26, 0.52) 0%,
-    rgba(11, 15, 26, 0.36) 50%,
-    rgba(11, 15, 26, 0.72) 100%
+    rgba(11, 15, 26, 0.16) 0%,
+    rgba(11, 15, 26, 0.04) 48%,
+    rgba(11, 15, 26, 0.44) 100%
   );
   pointer-events: none;
   z-index: 0;
+}
+
+.battle-stage.has-bg-image::after {
+  opacity: 0.3;
 }
 
 .stage-arena {
@@ -2206,7 +2269,7 @@ select:focus-visible {
   width: 100%;
   height: 100%;
   min-height: inherit;
-  padding: 18px clamp(10px, 4vw, 48px) 22px;
+  padding: 48px clamp(10px, 4vw, 48px) 20px;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -2227,14 +2290,64 @@ select:focus-visible {
 
 .fighter-figure {
   position: relative;
-  width: clamp(122px, 33vw, 220px);
-  height: clamp(150px, 41vw, 256px);
+  width: clamp(132px, 34vw, 224px);
+  height: clamp(136px, 35vw, 228px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
   border-radius: 16px;
   overflow: visible;
-  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45));
+}
+
+.fighter-figure:has(.fighter-stage-sprite.is-cutout) {
+  filter: none;
+}
+
+.stage-fighter .fighter-figure::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 72%;
+  height: 18px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.62) 0%,
+    rgba(0, 0, 0, 0.24) 52%,
+    transparent 76%
+  );
+}
+
+.stage-player .fighter-figure::after {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.66) 0%,
+    rgba(56, 189, 248, 0.34) 44%,
+    transparent 76%
+  );
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.22);
+}
+
+.stage-enemy .fighter-figure::after {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.66) 0%,
+    color-mix(in srgb, var(--enemy-accent, #ef4444) 38%, transparent) 44%,
+    transparent 76%
+  );
+  box-shadow: 0 0 16px color-mix(in srgb, var(--enemy-accent, #ef4444) 26%, transparent);
+}
+
+.fighter-figure > div,
+.fighter-figure .fighter-portrait-svg,
+.fighter-figure .fighter-portrait-img {
+  position: relative;
+  z-index: 1;
 }
 
 .fighter-figure .fighter-portrait-img {
@@ -2247,7 +2360,39 @@ select:focus-visible {
 }
 
 .stage-enemy .fighter-figure .fighter-portrait-img {
-  border-color: rgba(239, 68, 68, 0.65);
+  border-color: color-mix(in srgb, var(--enemy-accent, #ef4444) 68%, transparent);
+}
+
+.fighter-figure .fighter-stage-sprite {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+}
+
+.stage-fighter .fighter-figure .fighter-stage-sprite.is-cutout {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.55));
+}
+
+.stage-player .fighter-figure .fighter-stage-sprite {
+  transform: scaleX(-1);
+}
+
+.stage-player .fighter-figure .fighter-stage-sprite.is-cutout {
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.55))
+    drop-shadow(0 0 10px rgba(56, 189, 248, 0.24));
+}
+
+.stage-enemy .fighter-figure .fighter-stage-sprite {
+  transform: none;
+}
+
+.stage-enemy .fighter-figure .fighter-stage-sprite.is-cutout {
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.55))
+    drop-shadow(0 0 10px color-mix(in srgb, var(--enemy-accent, #ef4444) 32%, transparent));
 }
 
 .fighter-nameplate {
@@ -2267,7 +2412,7 @@ select:focus-visible {
 }
 
 .stage-enemy .fighter-nameplate {
-  border-color: rgba(239, 68, 68, 0.55);
+  border-color: color-mix(in srgb, var(--enemy-accent, #ef4444) 62%, transparent);
 }
 
 .aura-flash-layer {
@@ -2291,13 +2436,16 @@ select:focus-visible {
 .skill-cutin {
   position: absolute;
   left: 50%;
-  top: 14px;
+  top: 12px;
   transform: translate(-50%, -14px) scale(0.9);
   opacity: 0;
   pointer-events: none;
   z-index: 25;
-  max-width: 90%;
-  padding: 7px 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 92%;
+  padding: 7px 16px;
   border-radius: 999px;
   background: linear-gradient(
     90deg,
@@ -2313,8 +2461,14 @@ select:focus-visible {
   letter-spacing: 0.04em;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.skill-cutin-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .skill-cutin.is-visible {
@@ -2745,6 +2899,9 @@ select:focus-visible {
 }
 
 .result-skill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 11px;
   font-weight: 700;
   padding: 2px 7px;
@@ -3183,6 +3340,27 @@ select:focus-visible {
 
   .skill-pool-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 429px) {
+  .hud-fighter {
+    gap: 4px;
+  }
+
+  .hud-name-row {
+    gap: 3px;
+    font-size: 11.5px;
+  }
+
+  .hud-speed-tag {
+    font-size: 8.5px;
+    padding: 1px 4px;
+  }
+
+  .battle-hud {
+    padding: 7px 6px;
+    gap: 4px;
   }
 }
 

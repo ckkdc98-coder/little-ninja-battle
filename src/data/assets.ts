@@ -9,15 +9,36 @@ export const ASSET_PATHS = {
   skillIcons: './assets/skill-icons.jpg',
 } as const;
 
-/** Sprite sheet grid layout for `assets/skill-icons.jpg` (24 icons). */
-export const SKILL_SPRITE_GRID = { cols: 6, rows: 4 } as const;
+/** Sprite sheet grid layout for `assets/skill-icons.jpg` (3x3 = 9 glossy icons). */
+export const SKILL_SPRITE_GRID = { cols: 3, rows: 3 } as const;
 
-/** Runtime availability flags for optional drop-in image files. */
+/** Native square pixel dimension of `assets/skill-icons.jpg`. */
+export const SKILL_SPRITE_SHEET_SIZE = 1408;
+
+/** Tight square crop window inside each glossy rounded-square tile (excludes black margins/gutters). */
+export const SKILL_SPRITE_CROP_SIZE = 340;
+
+/** Measured pixel centers for each of the 9 tiles (0..8) in `assets/skill-icons.jpg` (1408x1408). */
+export const SKILL_SPRITE_TILES: readonly { cx: number; cy: number }[] = [
+  { cx: 258, cy: 261 }, // 0: Fire Vortex
+  { cx: 700, cy: 260 }, // 1: Water Wave
+  { cx: 1144, cy: 256 }, // 2: Lightning Strike
+  { cx: 258, cy: 686 }, // 3: Wind Shuriken Cyclone
+  { cx: 702, cy: 684 }, // 4: Earth Rock Shield
+  { cx: 1143, cy: 691 }, // 5: Medical Healing Leaf
+  { cx: 258, cy: 1119 }, // 6: Purple Shadow / Genjutsu / Seal
+  { cx: 701, cy: 1118 }, // 7: Poison Cloud
+  { cx: 1146, cy: 1125 }, // 8: Ice / Crystal Kunai
+];
+
+/** Runtime availability flags and optional cutout data URLs for drop-in image files. */
 export interface AssetAvailability {
   hero: boolean;
   enemy: boolean;
   battleBackground: boolean;
   skillIcons: boolean;
+  heroCutoutUrl?: string;
+  enemyCutoutUrl?: string;
 }
 
 const EMPTY_ASSETS: AssetAvailability = {
@@ -28,6 +49,7 @@ const EMPTY_ASSETS: AssetAvailability = {
 };
 
 const PROBE_TIMEOUT_MS = 4000;
+const CUTOUT_MAX_SIZE = 560;
 let cachedProbePromise: Promise<AssetAvailability> | null = null;
 
 function escapeHtml(value: string): string {
@@ -46,29 +68,166 @@ function sanitizeColor(color: string | undefined, fallback: string): string {
   return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(color) ? color : fallback;
 }
 
-function probeSingleImage(src: string): Promise<boolean> {
+/**
+ * Generates a transparent PNG data URL by flood-filling exterior pure-white background
+ * pixels from all 4 edges via an iterative queue BFS (preserving interior white hair/eyes
+ * behind dark anime lineart) followed by a 1-pass anti-alias fringe softening.
+ */
+export function createTransparentCutoutUrl(
+  img: HTMLImageElement,
+): string | undefined {
+  if (typeof document === 'undefined') {
+    return undefined;
+  }
+
+  try {
+    const natW = img.naturalWidth;
+    const natH = img.naturalHeight;
+    if (natW <= 0 || natH <= 0) {
+      return undefined;
+    }
+
+    const scale = Math.min(1, CUTOUT_MAX_SIZE / Math.max(natW, natH));
+    const width = Math.max(1, Math.round(natW * scale));
+    const height = Math.max(1, Math.round(natH * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return undefined;
+    }
+
+    ctx.drawImage(img, 0, 0, width, height);
+    const imageData = ctx.getImageData(0, 0, width, height);
+    const data = imageData.data;
+
+    const total = width * height;
+    const visited = new Uint8Array(total);
+    const queue = new Int32Array(total);
+    let head = 0;
+    let tail = 0;
+
+    const isExteriorWhite = (idx: number): boolean => {
+      const offset = idx * 4;
+      const r = data[offset];
+      const g = data[offset + 1];
+      const b = data[offset + 2];
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      return r >= 232 && g >= 232 && b >= 232 && max - min <= 24;
+    };
+
+    const trySeed = (idx: number): void => {
+      if (visited[idx]) return;
+      if (!isExteriorWhite(idx)) return;
+      visited[idx] = 1;
+      queue[tail++] = idx;
+    };
+
+    for (let x = 0; x < width; x++) {
+      trySeed(x);
+      trySeed((height - 1) * width + x);
+    }
+    for (let y = 1; y < height - 1; y++) {
+      trySeed(y * width);
+      trySeed(y * width + (width - 1));
+    }
+
+    while (head < tail) {
+      const idx = queue[head++];
+      data[idx * 4 + 3] = 0;
+      const x = idx % width;
+      const y = (idx - x) / width;
+
+      if (x > 0) trySeed(idx - 1);
+      if (x + 1 < width) trySeed(idx + 1);
+      if (y > 0) trySeed(idx - width);
+      if (y + 1 < height) trySeed(idx + width);
+    }
+
+    // 1-pass anti-alias edge softening on opaque pixels bordering cleared background
+    for (let y = 0; y < height; y++) {
+      const rowOffset = y * width;
+      for (let x = 0; x < width; x++) {
+        const idx = rowOffset + x;
+        if (visited[idx]) continue;
+
+        const touchesExterior =
+          (x > 0 && visited[idx - 1] === 1) ||
+          (x + 1 < width && visited[idx + 1] === 1) ||
+          (y > 0 && visited[idx - width] === 1) ||
+          (y + 1 < height && visited[idx + width] === 1);
+
+        if (!touchesExterior) continue;
+
+        const offset = idx * 4;
+        const r = data[offset];
+        const g = data[offset + 1];
+        const b = data[offset + 2];
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const sat = Math.max(r, g, b) - Math.min(r, g, b);
+
+        if (lum >= 210 && sat <= 32) {
+          const alpha = Math.max(
+            0,
+            Math.min(255, Math.round(((245 - lum) / 35) * 255)),
+          );
+          data[offset + 3] = alpha;
+        }
+      }
+    }
+
+    ctx.putImageData(imageData, 0, 0);
+    return canvas.toDataURL('image/png');
+  } catch {
+    return undefined;
+  }
+}
+
+interface ImageProbeResult {
+  ok: boolean;
+  cutoutUrl?: string;
+}
+
+function probeSingleImage(
+  src: string,
+  options?: { makeCutout?: boolean },
+): Promise<ImageProbeResult> {
   return new Promise((resolve) => {
     let settled = false;
     const img = new Image();
 
-    const finish = (ok: boolean): void => {
+    const finish = (result: ImageProbeResult): void => {
       if (settled) return;
       settled = true;
       window.clearTimeout(timer);
       img.onload = null;
       img.onerror = null;
-      resolve(ok);
+      resolve(result);
     };
 
-    const timer = window.setTimeout(() => finish(false), PROBE_TIMEOUT_MS);
-    img.onload = () => finish(img.naturalWidth > 0);
-    img.onerror = () => finish(false);
+    const timer = window.setTimeout(() => finish({ ok: false }), PROBE_TIMEOUT_MS);
+    img.onload = () => {
+      if (settled) return;
+      if (img.naturalWidth <= 0) {
+        finish({ ok: false });
+        return;
+      }
+      const cutoutUrl = options?.makeCutout
+        ? createTransparentCutoutUrl(img)
+        : undefined;
+      finish(cutoutUrl ? { ok: true, cutoutUrl } : { ok: true });
+    };
+    img.onerror = () => finish({ ok: false });
     img.src = src;
   });
 }
 
 /**
  * Probes `./assets/*.jpg` once in browser environments and caches the result.
+ * Builds transparent PNG cutouts for fighter portraits when canvas pixel access works.
  * Returns all `false` safely in Node/SSR environments where `Image` is unavailable.
  */
 export function probeGameAssets(): Promise<AssetAvailability> {
@@ -78,23 +237,32 @@ export function probeGameAssets(): Promise<AssetAvailability> {
 
   if (!cachedProbePromise) {
     cachedProbePromise = Promise.all([
-      probeSingleImage(ASSET_PATHS.hero),
-      probeSingleImage(ASSET_PATHS.enemy),
+      probeSingleImage(ASSET_PATHS.hero, { makeCutout: true }),
+      probeSingleImage(ASSET_PATHS.enemy, { makeCutout: true }),
       probeSingleImage(ASSET_PATHS.battleBackground),
       probeSingleImage(ASSET_PATHS.skillIcons),
-    ]).then(([hero, enemy, battleBackground, skillIcons]) => ({
-      hero,
-      enemy,
-      battleBackground,
-      skillIcons,
-    }));
+    ]).then(([heroRes, enemyRes, battleBackgroundRes, skillIconsRes]) => {
+      const result: AssetAvailability = {
+        hero: heroRes.ok,
+        enemy: enemyRes.ok,
+        battleBackground: battleBackgroundRes.ok,
+        skillIcons: skillIconsRes.ok,
+      };
+      if (heroRes.cutoutUrl) {
+        result.heroCutoutUrl = heroRes.cutoutUrl;
+      }
+      if (enemyRes.cutoutUrl) {
+        result.enemyCutoutUrl = enemyRes.cutoutUrl;
+      }
+      return result;
+    });
   }
 
   return cachedProbePromise;
 }
 
 /**
- * Renders either a 6x4 sprite crop from `assets/skill-icons.jpg` when present,
+ * Renders either a measured 3x3 sprite crop from `assets/skill-icons.jpg` when present,
  * or a styled elemental emoji badge fallback.
  */
 export function getSkillIconHtml(
@@ -107,17 +275,22 @@ export function getSkillIconHtml(
   const elementColor = ELEMENT_META[skill.element]?.color ?? '#94a3b8';
 
   if (assets.skillIcons) {
-    const { cols, rows } = SKILL_SPRITE_GRID;
-    const clampedIndex = Math.max(
+    const rawIndex = Number.isFinite(skill.spriteIndex)
+      ? Math.floor(skill.spriteIndex)
+      : 0;
+    const tileIndex = Math.max(
       0,
-      Math.min(cols * rows - 1, Math.floor(skill.spriteIndex)),
+      Math.min(SKILL_SPRITE_TILES.length - 1, rawIndex),
     );
-    const col = clampedIndex % cols;
-    const row = Math.floor(clampedIndex / cols);
-    const posX = cols > 1 ? (col / (cols - 1)) * 100 : 0;
-    const posY = rows > 1 ? (row / (rows - 1)) * 100 : 0;
+    const tile = SKILL_SPRITE_TILES[tileIndex] ?? SKILL_SPRITE_TILES[0];
+    const maxOffset = SKILL_SPRITE_SHEET_SIZE - SKILL_SPRITE_CROP_SIZE;
+    const scalePct = (SKILL_SPRITE_SHEET_SIZE / SKILL_SPRITE_CROP_SIZE) * 100;
+    const x0 = Math.max(0, Math.min(maxOffset, tile.cx - SKILL_SPRITE_CROP_SIZE / 2));
+    const y0 = Math.max(0, Math.min(maxOffset, tile.cy - SKILL_SPRITE_CROP_SIZE / 2));
+    const posX = (x0 / maxOffset) * 100;
+    const posY = (y0 / maxOffset) * 100;
 
-    return `<span class="skill-icon-sprite inline-block rounded-lg overflow-hidden shrink-0 ${safeSize}" role="img" aria-label="${safeName}" style="background-image:url('${ASSET_PATHS.skillIcons}');background-size:${cols * 100}% ${rows * 100}%;background-position:${posX.toFixed(4)}% ${posY.toFixed(4)}%;background-repeat:no-repeat;border:1px solid ${elementColor}88;"></span>`;
+    return `<span class="skill-icon-sprite inline-block rounded-lg overflow-hidden shrink-0 ${safeSize}" role="img" aria-label="${safeName}" style="background-image:url('${ASSET_PATHS.skillIcons}');background-size:${scalePct.toFixed(4)}% ${scalePct.toFixed(4)}%;background-position:${posX.toFixed(4)}% ${posY.toFixed(4)}%;background-repeat:no-repeat;border:1.5px solid ${elementColor}cc;box-shadow:0 3px 10px rgba(0,0,0,0.45), 0 0 10px ${elementColor}33;"></span>`;
   }
 
   const safeEmoji = escapeHtml(skill.iconEmoji);
@@ -231,21 +404,35 @@ export function getFighterPortraitSvg(
 </svg>`;
 }
 
+export type FighterVisualVariant = 'avatar' | 'stage';
+
 /**
- * Renders the drop-in fighter portrait JPG when available, or the inline anime-ninja SVG placeholder.
+ * Renders the drop-in fighter portrait (preferring runtime transparent PNG cutout when ready),
+ * or the inline anime-ninja SVG placeholder.
  */
 export function getFighterVisualHtml(
   side: 'player' | 'enemy',
   name: string,
   assets: AssetAvailability,
   accentColor?: string,
+  variant: FighterVisualVariant = 'avatar',
 ): string {
   const safeName = escapeHtml(name);
   if (side === 'player' && assets.hero) {
-    return `<img src="${ASSET_PATHS.hero}" alt="${safeName}" class="fighter-portrait-img w-full h-full object-cover object-top" />`;
+    const src = escapeHtml(assets.heroCutoutUrl ?? ASSET_PATHS.hero);
+    const isCutout = Boolean(assets.heroCutoutUrl);
+    if (variant === 'stage') {
+      return `<img src="${src}" alt="${safeName}" class="fighter-portrait-img fighter-stage-sprite${isCutout ? ' is-cutout' : ''}" />`;
+    }
+    return `<img src="${src}" alt="${safeName}" class="fighter-portrait-img fighter-avatar-img${isCutout ? ' is-cutout' : ''} w-full h-full object-cover object-top" />`;
   }
   if (side === 'enemy' && assets.enemy) {
-    return `<img src="${ASSET_PATHS.enemy}" alt="${safeName}" class="fighter-portrait-img w-full h-full object-cover object-top" />`;
+    const src = escapeHtml(assets.enemyCutoutUrl ?? ASSET_PATHS.enemy);
+    const isCutout = Boolean(assets.enemyCutoutUrl);
+    if (variant === 'stage') {
+      return `<img src="${src}" alt="${safeName}" class="fighter-portrait-img fighter-stage-sprite${isCutout ? ' is-cutout' : ''}" />`;
+    }
+    return `<img src="${src}" alt="${safeName}" class="fighter-portrait-img fighter-avatar-img${isCutout ? ' is-cutout' : ''} w-full h-full object-cover object-top" />`;
   }
   return `<div class="w-full h-full flex items-end justify-center" role="img" aria-label="${safeName}">${getFighterPortraitSvg(side, accentColor)}</div>`;
 }

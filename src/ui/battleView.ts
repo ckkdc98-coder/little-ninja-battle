@@ -16,6 +16,7 @@ import {
 import {
   ASSET_PATHS,
   getFighterVisualHtml,
+  getSkillIconHtml,
   type AssetAvailability,
 } from '../data/assets';
 
@@ -167,6 +168,7 @@ function renderBarLabel(hp: number, maxHp: number, shield: number): string {
 function buildResultSkillsLine(
   label: string,
   skills: readonly SkillDefinition[],
+  assets: AssetAvailability,
 ): string {
   if (skills.length === 0) {
     return `<div class="result-skill-row"><span class="result-skill-owner">${escapeHtml(label)}：</span><span class="result-skill-empty">僅普通攻擊</span></div>`;
@@ -174,7 +176,10 @@ function buildResultSkillsLine(
   const chips = skills
     .map((skill) => {
       const elColor = sanitizeColor(ELEMENT_META[skill.element]?.color, '#94a3b8');
-      return `<span class="result-skill-chip" style="border-color:${elColor}66;">${escapeHtml(skill.iconEmoji)} ${escapeHtml(skill.name)}</span>`;
+      const iconHtml = assets.skillIcons
+        ? getSkillIconHtml(skill, assets, 'skill-icon-xs')
+        : escapeHtml(skill.iconEmoji);
+      return `<span class="result-skill-chip" style="border-color:${elColor}66;">${iconHtml}<span>${escapeHtml(skill.name)}</span></span>`;
     })
     .join('');
   return `<div class="result-skill-row"><span class="result-skill-owner">${escapeHtml(label)}：</span>${chips}</div>`;
@@ -204,13 +209,38 @@ export function mountBattleView(
     : '';
 
   const enemyAccent = sanitizeColor(enemyProfile.accentColor, '#ef4444');
-  const playerAvatarHtml = getFighterVisualHtml('player', playerProfile.name, assets);
+  const playerAvatarHtml = getFighterVisualHtml(
+    'player',
+    playerProfile.name,
+    assets,
+    undefined,
+    'avatar',
+  );
   const enemyAvatarHtml = getFighterVisualHtml(
     'enemy',
     enemyProfile.name,
     assets,
     enemyAccent,
+    'avatar',
   );
+  const playerStageHtml = getFighterVisualHtml(
+    'player',
+    playerProfile.name,
+    assets,
+    undefined,
+    'stage',
+  );
+  const enemyStageHtml = getFighterVisualHtml(
+    'enemy',
+    enemyProfile.name,
+    assets,
+    enemyAccent,
+    'stage',
+  );
+  const skillLookup = new Map<string, SkillDefinition>();
+  for (const skill of [...playerSkills, ...enemySkills]) {
+    skillLookup.set(skill.id, skill);
+  }
 
   const winnerClass =
     result.winner === 'player'
@@ -284,7 +314,7 @@ export function mountBattleView(
             </div>
             <div class="status-row" data-role="enemy-statuses" aria-label="敵方狀態"></div>
           </div>
-          <div class="hud-avatar" data-role="enemy-avatar">${enemyAvatarHtml}</div>
+          <div class="hud-avatar" data-role="enemy-avatar" style="--enemy-accent:${enemyAccent};">${enemyAvatarHtml}</div>
         </div>
       </header>
 
@@ -297,16 +327,16 @@ export function mountBattleView(
         <div class="stage-arena">
           <div class="stage-fighter stage-player" data-role="stage-player">
             <div class="aura-flash-layer" data-role="player-aura"></div>
-            <div class="fighter-figure">${playerAvatarHtml}</div>
+            <div class="fighter-figure">${playerStageHtml}</div>
             <div class="fighter-nameplate">
               <span>${escapeHtml(playerProfile.name)}</span>
             </div>
             <div class="floating-numbers-layer" data-role="player-floats"></div>
           </div>
 
-          <div class="stage-fighter stage-enemy" data-role="stage-enemy">
+          <div class="stage-fighter stage-enemy" data-role="stage-enemy" style="--enemy-accent:${enemyAccent};">
             <div class="aura-flash-layer" data-role="enemy-aura"></div>
-            <div class="fighter-figure">${enemyAvatarHtml}</div>
+            <div class="fighter-figure">${enemyStageHtml}</div>
             <div class="fighter-nameplate">
               <span>${escapeHtml(enemyProfile.name)}</span>
             </div>
@@ -380,8 +410,8 @@ export function mountBattleView(
           </div>
 
           <div class="result-skills-summary">
-            ${buildResultSkillsLine('我方', playerSkills)}
-            ${buildResultSkillsLine(enemyProfile.name, enemySkills)}
+            ${buildResultSkillsLine('我方', playerSkills, assets)}
+            ${buildResultSkillsLine(enemyProfile.name, enemySkills, assets)}
           </div>
 
           <div class="result-actions">
@@ -544,11 +574,17 @@ export function mountBattleView(
     text: string,
     elementColor?: string,
     isCrit = false,
+    skill?: SkillDefinition,
   ): void => {
     clearCutinTimer();
     skillCutinEl.classList.remove('is-visible');
     void skillCutinEl.offsetWidth;
-    skillCutinEl.textContent = text;
+    if (skill && assets.skillIcons) {
+      const iconHtml = getSkillIconHtml(skill, assets, 'skill-icon-xs');
+      skillCutinEl.innerHTML = `${iconHtml}<span class="skill-cutin-text">${escapeHtml(text)}</span>`;
+    } else {
+      skillCutinEl.textContent = text;
+    }
     if (isCrit) {
       skillCutinEl.style.borderColor = '#facc15';
       skillCutinEl.style.boxShadow = '0 0 24px rgba(250, 204, 21, 0.55)';
@@ -684,7 +720,13 @@ export function mountBattleView(
       const elMeta = event.element ? ELEMENT_META[event.element] : undefined;
       const elLabel = elMeta ? `[${elMeta.label}] ` : '';
       const prefix = event.isCrit ? '💥 暴擊！ ' : '';
-      showCutin(`${prefix}${elLabel}${event.skillName}！`, elMeta?.color, Boolean(event.isCrit));
+      const skillDef = event.skillId ? skillLookup.get(event.skillId) : undefined;
+      showCutin(
+        `${prefix}${elLabel}${event.skillName}！`,
+        elMeta?.color,
+        Boolean(event.isCrit),
+        skillDef,
+      );
     } else if (event.type === 'normal_attack' && event.isCrit) {
       showCutin('💥 暴擊！', '#facc15', true);
     }

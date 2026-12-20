@@ -75,11 +75,13 @@ function serveRepoAssetsPlugin(): Plugin {
   const repoRoot = path.dirname(fileURLToPath(import.meta.url));
   const assetsDir = path.join(repoRoot, 'assets');
   let outDir = path.join(repoRoot, 'dist');
+  let shouldCopyOnBuild = false;
 
   return {
     name: 'serve-repo-assets',
     configResolved(config) {
       outDir = path.resolve(config.root, config.build.outDir);
+      shouldCopyOnBuild = config.command === 'build' && !process.env.VITEST;
     },
     configureServer(server) {
       server.middlewares.use(createAssetsMiddleware(assetsDir));
@@ -88,6 +90,9 @@ function serveRepoAssetsPlugin(): Plugin {
       server.middlewares.use(createAssetsMiddleware(assetsDir));
     },
     closeBundle() {
+      if (!shouldCopyOnBuild) {
+        return;
+      }
       if (!fs.existsSync(assetsDir) || !fs.statSync(assetsDir).isDirectory()) {
         return;
       }

@@ -37,16 +37,16 @@ npm run build && npm run preview
 npm test
 ```
 
-## 替換原創美術圖檔 / Drop-In Grok Image Art (`assets/`)
+## 原創美術圖檔 / Original Grok Image Art (`assets/`)
 
-將以下原創動漫畫風圖片放入 repo root 的 `assets/` 目錄，程式會自動偵測並載入（未齊全前會自動使用內建原創 CSS / SVG / emoji placeholder，唔需要改 code）：
+以下 4 張原創動漫畫風圖片已提交並預設啟用於 repo root 的 `assets/` 目錄，程式會自動偵測、即時去背建立透明立繪並切片顯示技能圖示（若移除圖檔則會自動退回內建原創 CSS / SVG / emoji placeholder）：
 
-- `assets/hero-ninja.jpg` — 玩家忍者立繪及角落頭像
-- `assets/enemy-ninja.jpg` — 敵方忍者立繪及角落頭像
-- `assets/battle-background.jpg` — 戰鬥場景背景
-- `assets/skill-icons.jpg` — 6 × 4（24 格）技能圖示 Sprite Sheet
+- `assets/hero-ninja.jpg`（`1408×1408`）— 藍髮橘巾 Q 版忍者主角立繪與頭像（執行時自動去背為透明 PNG，並於舞台水平翻轉面向敵人）
+- `assets/enemy-ninja.jpg`（`1408×1408`）— 銀髮紫裝女忍對手立繪與頭像（執行時自動去背為透明 PNG，搭配三位敵人各自的 `--enemy-accent` 光暈區分）
+- `assets/battle-background.jpg`（`1792×1008`）— 夕陽櫻花道場戰鬥場景背景（底部圓形石地擂台）
+- `assets/skill-icons.jpg`（`1408×1408`）— **3 × 3（9 格）** 光澤動漫風元素技能圖示 Sprite Sheet
 
-詳細尺寸比例與 `spriteIndex` 格線切片規格見 [assets/README.md](./assets/README.md)。
+詳細尺寸比例、去背機制與 `spriteIndex` 格線切片規格見 [assets/README.md](./assets/README.md)。
 
 ## 人手驗收清單 / Manual QA Checklist
 
