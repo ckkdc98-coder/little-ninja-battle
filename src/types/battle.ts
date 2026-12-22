@@ -19,31 +19,37 @@ export type ElementType =
 export type SkillRole = 'attack' | 'control' | 'support' | 'heal';
 
 /**
- * All 10 skill trigger timing categories:
+ * All 13 skill trigger timing categories (8 authentic Pockie Ninja timings + 5 extended demo timings):
  * - `opening`: 開場時 — triggers once at turn 0 before Turn 1
+ * - `before_enemy_turn`: 敵人行動前 — opponent triggers right before actor's turn starts
  * - `turn_start`: 回合開始 — triggers at start of actor's turn after DoT/HoT
  * - `pre_attack`: 攻擊前 — triggers right before actor's main attack
  * - `on_attack`: 自己攻擊時 — replaces Normal Attack (total eligible rate >= 100% guarantees skill trigger)
- * - `on_hit`: 命中後 — triggers after landing a non-dodged main attack
+ * - `before_hit`: 受擊前 — defender triggers right before taking an incoming attack
+ * - `on_hit`: 命中後 — triggers after landing a non-dodged melee main attack
  * - `on_crit`: 暴擊時 — triggers when landing a Critical Hit (>= 230%)
  * - `on_damaged`: 受擊時 — triggers when taking damage from opponent's main attack
  * - `on_dodge`: 閃避時 — triggers when dodging opponent's main attack
  * - `on_block`: 格擋時 — triggers when blocking opponent's main attack
  * - `low_hp`: 低血量時 — triggers when HP% <= threshold, respecting `maxUsesPerBattle`
+ * - `on_death`: 死亡時 — triggers upon reaching 0 HP before KO is declared
  */
 export type TriggerTiming =
   | 'opening'
+  | 'before_enemy_turn'
   | 'turn_start'
   | 'pre_attack'
   | 'on_attack'
+  | 'before_hit'
   | 'on_hit'
   | 'on_crit'
   | 'on_damaged'
   | 'on_dodge'
   | 'on_block'
-  | 'low_hp';
+  | 'low_hp'
+  | 'on_death';
 
-/** Supported combat buffs, debuffs, DoTs, HoTs, and crowd-control statuses. */
+/** Supported combat buffs, debuffs, DoTs, HoTs, auras, and crowd-control statuses. */
 export type StatusEffectType =
   | 'burn'
   | 'poison'
@@ -58,7 +64,67 @@ export type StatusEffectType =
   | 'slow'
   | 'dodge_up'
   | 'block_up'
-  | 'crit_up';
+  | 'crit_up'
+  | 'drunk'
+  | 'daze'
+  | 'weak'
+  | 'invincible'
+  | 'double_chakra'
+  | 'five_elem_seal'
+  | 'dead_demon'
+  | 'clay_bomb'
+  | 'death_mirage'
+  | 'bloodboil'
+  | 'sunset'
+  | 'mist_hide'
+  | 'thundercloud'
+  | 'eight_gates'
+  | 'cursed_seal'
+  | 'snared'
+  | 'charm';
+
+/** Typed identifier for all 40 authentic Pockie Ninja (小小忍者) regular skill mechanics. */
+export type SpecialMechanicId =
+  | 'fireball'
+  | 'balsam'
+  | 'bloodboil'
+  | 'sunset'
+  | 'mist_hide'
+  | 'giant_waterfall'
+  | 'crystal_blade'
+  | 'prayer'
+  | 'great_mud_river'
+  | 'detonating_clay'
+  | 'earth_prison'
+  | 'mud_wall'
+  | 'thunderfall'
+  | 'chidori'
+  | 'static_field'
+  | 'flying_thunder_god'
+  | 'quickstep'
+  | 'windstorm_array'
+  | 'gale_palm'
+  | 'rasengan'
+  | 'lotus'
+  | 'great_strength'
+  | 'eight_trigram'
+  | 'eight_gates'
+  | 'puppet'
+  | 'bomb'
+  | 'liquor'
+  | 'snared'
+  | 'tailed_beast_heart'
+  | 'cursed_seal'
+  | 'five_elem_seal'
+  | 'dead_demon'
+  | 'assassinate'
+  | 'substitution'
+  | 'sexy_technique'
+  | 'death_mirage'
+  | 'mystical_palm'
+  | 'pre_healing'
+  | 'chakra_blade'
+  | 'creation_rebirth';
 
 /** Status application descriptor attached to a skill. */
 export interface StatusApplication {
@@ -88,12 +154,13 @@ export interface ActiveStatus {
 export interface SkillDefinition {
   id: string;
   name: string;
+  englishName?: string;
   element: ElementType;
   role: SkillRole;
   timing: TriggerTiming;
   /** Trigger probability percentage (1–100). */
   triggerRate: number;
-  /** Chakra consumed per activation (typically 30–150). */
+  /** Chakra consumed per activation (0 for Taijutsu / passive opening skills). */
   chakraCost: number;
   /** Cooldown in owner turns (default 0). */
   cooldown?: number;
@@ -103,6 +170,38 @@ export interface SkillDefinition {
   hpThresholdPercent?: number;
   /** Attack multiplier (e.g. 1.45 = 145% ATK; 0 or omitted for non-damaging skills). */
   damageMultiplier?: number;
+  /** If true, ranged projectile/explosion (skips melee-only on_hit / Windstorm Array / Mud Wall reflection). */
+  isRanged?: boolean;
+  /** If true, performs an independent internal probability check (Mud Wall 19%, Substitution 17%). */
+  isInternalRoll?: boolean;
+  /** Bonus damage equal to ratio of target's maxHp (e.g. 0.07 for Great Strength / Flying Thunder God). */
+  targetMaxHpDamageRatio?: number;
+  /** Self recoil ratio of actual damage dealt (e.g. 0.30 for Rasengan). */
+  recoilDamageRatio?: number;
+  /** Self heal ratio of actual damage dealt (e.g. 0.50 for Assassinate). */
+  lifestealRatio?: number;
+  /** Self heal ratio of caster's missing HP (e.g. 0.11 for Mystical Palm). */
+  healMissingHpRatio?: number;
+  /** Chakra drained as ratio of maxChakra (e.g. 0.15 caster Max Chakra for Chakra Blade, 0.03 target Max Chakra for Earth Prison). */
+  chakraDrainMaxRatio?: number;
+  /** If true, `chakraDrainMaxRatio` scales off target's maxChakra instead of caster's maxChakra. */
+  chakraDrainFromTargetMax?: boolean;
+  /** If true, restores drained chakra back to caster (Earth Prison). */
+  chakraDrainSteal?: boolean;
+  /** If true, requires caster to currently have an active genuine debuff (Giant Waterfall, Tailed Beast Heart). */
+  requiresSelfDebuff?: boolean;
+  /** If true, requires target to currently have an active genuine buff (Sexy Technique). */
+  requiresTargetBuff?: boolean;
+  /** Authentic Pockie Ninja bespoke skill mechanic identifier. */
+  specialMechanic?: SpecialMechanicId;
+  /** Exact duration in seconds from xxrz.pockie.cc wiki for UI display & documentation. */
+  wikiDurationSec?: number;
+  /** Provenance of core skill numbers. */
+  dataSource?: 'xxrz_wiki' | 'fandom_wiki' | 'estimated';
+  /** Provenance of skill chakra cost. */
+  chakraSource?: 'fandom_wiki' | 'guide_8090' | 'estimated';
+  /** Explanation note when any parameter is estimated. */
+  estimateNote?: string;
   /** If true, cannot be dodged by the target. */
   guaranteedHit?: boolean;
   /** Bonus critical hit chance in percentage points. */
@@ -242,20 +341,28 @@ export interface TimelineEntry {
 export type BattleEventType =
   | 'battle_start'
   | 'opening_skill'
+  | 'before_enemy_skill'
   | 'turn_start'
   | 'dot_tick'
   | 'hot_tick'
+  | 'thundercloud_tick'
+  | 'detonate'
   | 'turn_skipped'
   | 'turn_start_skill'
   | 'pre_attack_skill'
   | 'normal_attack'
   | 'active_skill'
+  | 'before_hit_skill'
+  | 'reflect'
+  | 'recoil'
   | 'on_hit_skill'
   | 'on_crit_skill'
   | 'on_damaged_skill'
   | 'on_dodge_skill'
   | 'on_block_skill'
   | 'low_hp_skill'
+  | 'on_death_skill'
+  | 'revive'
   | 'chakra_shortage'
   | 'seal_blocked'
   | 'status_applied'
@@ -316,6 +423,12 @@ export interface BattleOptions {
   seed?: number;
   rng?: () => number;
   maxTurns?: number;
+  /**
+   * When true, applies official xxrz.pockie.cc +3% school passive enhancement
+   * to cast chance and enhanceable skill damage/heal/shield effects.
+   * Defaults to false so raw unit tests retain exact unenhanced numbers.
+   */
+  enableSchoolPassives?: boolean;
 }
 
 /** Complete deterministic battle simulation output and replay log. */

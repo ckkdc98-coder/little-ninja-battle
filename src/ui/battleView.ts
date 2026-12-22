@@ -34,8 +34,19 @@ export interface BattleViewController {
 }
 
 const ACTION_TYPES = new Set<BattleEvent['type']>([
-  'normal_attack', 'opening_skill', 'turn_start_skill', 'pre_attack_skill', 'active_skill', 'on_hit_skill',
-  'on_crit_skill', 'on_damaged_skill', 'on_dodge_skill', 'on_block_skill', 'low_hp_skill',
+  'normal_attack', 'opening_skill', 'before_enemy_skill', 'turn_start_skill', 'pre_attack_skill',
+  'active_skill', 'before_hit_skill', 'on_hit_skill', 'on_crit_skill', 'on_damaged_skill',
+  'on_dodge_skill', 'on_block_skill', 'low_hp_skill', 'on_death_skill',
+]);
+
+const BARRIER_MECHANICS = new Set<NonNullable<SkillDefinition['specialMechanic']>>([
+  'prayer', 'static_field', 'mud_wall', 'substitution',
+]);
+const HEAL_MECHANICS = new Set<NonNullable<SkillDefinition['specialMechanic']>>([
+  'mystical_palm', 'pre_healing', 'creation_rebirth',
+]);
+const MELEE_MECHANICS = new Set<NonNullable<SkillDefinition['specialMechanic']>>([
+  'chidori', 'rasengan', 'assassinate', 'chakra_blade', 'crystal_blade', 'gale_palm',
 ]);
 
 function esc(v: string): string {
@@ -212,14 +223,20 @@ export function mountBattleView(container: HTMLElement, options: BattleViewOptio
   function play(side: 'player' | 'enemy' | 'pet', anim: Parameters<SpriteController['play']>[0], onDone?: () => void): void {
     sprites[side]?.play(anim, { speed, onDone });
   }
-  function castVfx(opts: { element: BattleEvent['element'] & string; variant?: VfxVariant; from: CombatantSide; to: CombatantSide; ms?: number }): Promise<void> {
+  function castVfx(opts: {
+    element: BattleEvent['element'] & string;
+    variant?: VfxVariant;
+    from: CombatantSide | { x: number; y: number };
+    to: CombatantSide | { x: number; y: number };
+    ms?: number;
+  }): Promise<void> {
     return new Promise<void>((resolve) => {
       if (!vfx || skipping) return resolve();
       vfx.cast({
         element: opts.element,
         variant: opts.variant,
-        from: centerOf(opts.from),
-        to: centerOf(opts.to),
+        from: typeof opts.from === 'string' ? centerOf(opts.from) : opts.from,
+        to: typeof opts.to === 'string' ? centerOf(opts.to) : opts.to,
         durationMs: (opts.ms ?? 720) / speed,
         onImpact: () => resolve(),
       });
@@ -236,6 +253,20 @@ export function mountBattleView(container: HTMLElement, options: BattleViewOptio
     timers.add(id);
   }
 
+  function resolveVfxVariant(
+    skill: SkillDefinition | undefined,
+    element: BattleEvent['element'] & string,
+    healed: number,
+    shield: number,
+    selfOnly: boolean,
+  ): VfxVariant | undefined {
+    const mech = skill?.specialMechanic;
+    if ((mech && BARRIER_MECHANICS.has(mech)) || shield > 0) return 'barrier';
+    if ((mech && HEAL_MECHANICS.has(mech)) || (selfOnly && healed > 0)) return 'heal';
+    if (skill?.element === 'ninjutsu_tool' || element === 'ninjutsu_tool') return 'glaive';
+    return selfOnly ? 'buff' : undefined;
+  }
+
   // ---------- event playback ----------
   async function runAction(ev: BattleEvent): Promise<void> {
     const actor = ev.actorSide ?? 'player';
@@ -246,24 +277,23 @@ export function mountBattleView(container: HTMLElement, options: BattleViewOptio
     const healed = ev.heal ?? 0;
     const shield = ev.shieldGained ?? 0;
     const isNormal = ev.type === 'normal_attack';
-    const melee = isNormal || element === 'taijutsu';
+    const melee = isNormal || (
+      !skill?.isRanged && (
+        element === 'taijutsu' ||
+        (skill?.specialMechanic !== undefined && MELEE_MECHANICS.has(skill.specialMechanic))
+      )
+    );
     const stageW = stage.clientWidth;
     const reach = Math.max(60, stageW * 0.3);
     const actorDir = actor === 'player' ? 1 : -1;
 
-    // starting-skill banner in the log is enough; animate the actor
-    if (ev.isDodge && dmg === 0 && !ev.damage) {
-      // attacker whiffed
-    }
     const selfOnly = (healed > 0 || shield > 0 || (!dmg && !ev.isDodge && target === actor)) && dmg === 0;
     const targetsSelf = selfOnly || target === actor;
 
     if (targetsSelf) {
       play(actor, 'skill');
-      let variant: VfxVariant = 'buff';
-      let el = element;
-      if (healed > 0) { variant = 'heal'; el = 'medical'; }
-      else if (shield > 0) variant = 'barrier';
+      const variant = resolveVfxVariant(skill, element, healed, shield, true);
+      const el = variant === 'heal' ? 'medical' : element;
       await castVfx({ element: el, variant, from: actor, to: actor, ms: 760 });
       applyEvent(ev);
       if (healed > 0) floatText(actor, `+${Math.round(healed)}`, 'heal');
@@ -278,22 +308,25 @@ export function mountBattleView(container: HTMLElement, options: BattleViewOptio
       play('pet', 'attack', () => dash(wraps.pet, 0, 240));
     }
 
+    const attackVariant = resolveVfxVariant(skill, element, healed, shield, false);
     if (melee) {
       dash(wraps[actor], actorDir * reach, 190);
       play(actor, 'attack');
       await sleep(210);
-      await castVfx({ element: 'taijutsu', from: actor, to: target, ms: 380 });
+      await castVfx({ element: isNormal ? 'taijutsu' : element, variant: attackVariant, from: actor, to: target, ms: 380 });
     } else {
       play(actor, 'skill');
       await sleep(260);
-      const variant: VfxVariant | undefined = element === 'ninjutsu_tool' ? 'glaive' : undefined;
-      await castVfx({ element, variant, from: actor, to: target, ms: 720 });
+      await castVfx({ element, variant: attackVariant, from: actor, to: target, ms: 720 });
     }
 
     // impact moment
     applyEvent(ev);
     if (ev.isDodge && dmg <= 0) {
-      floatText(target, '閃避', 'info');
+      const isSubstitution = (ev.skillId?.includes('substitution') ?? false)
+        || (ev.skillId?.includes('替身') ?? false)
+        || ev.log.includes('替身');
+      floatText(target, isSubstitution ? '替身' : '閃避', 'info');
       dash(wraps[target], other(actor) === 'player' ? -26 : 26, 80);
       const id = window.setTimeout(() => { timers.delete(id); dash(wraps[target], 0, 160); }, 180 / speed);
       timers.add(id);
@@ -304,10 +337,84 @@ export function mountBattleView(container: HTMLElement, options: BattleViewOptio
       }
       if (ev.isBlock) floatText(target, '格擋', 'info');
       if (healed > 0) floatText(actor, `+${Math.round(healed)}`, 'heal');
+      if (shield > 0) floatText(actor, `盾 ${Math.round(shield)}`, 'info');
     }
     await sleep(melee ? 160 : 240);
     if (melee) dash(wraps[actor], 0, 220);
     await sleep(melee ? 240 : 120);
+  }
+
+  async function runRevive(ev: BattleEvent): Promise<void> {
+    const side = ev.targetSide ?? ev.actorSide ?? 'player';
+    const wrap = wraps[side];
+    wrap.style.opacity = '';
+    wrap.classList.remove('is-flash');
+    const spr = sprites[side];
+    if (spr) {
+      spr.el.style.opacity = '';
+      spr.el.style.transform = '';
+      const body = spr.el.querySelector<HTMLElement>('.spr-body');
+      if (body) body.style.opacity = '';
+      spr.setFacing(side === 'player' ? 'right' : 'left');
+    }
+    play(side, 'idle');
+    await castVfx({ element: 'medical', variant: 'heal', from: side, to: side, ms: 760 });
+    applyEvent(ev);
+    floatText(side, `復活 +${Math.round(ev.heal ?? 0)}`, 'heal');
+    await sleep(360);
+  }
+
+  async function runDetonate(ev: BattleEvent): Promise<void> {
+    const target = ev.targetSide ?? ev.actorSide ?? 'enemy';
+    const dmg = ev.damage ?? 0;
+    await castVfx({ element: 'fire', from: target, to: target, ms: 620 });
+    applyEvent(ev);
+    if (dmg > 0) {
+      hitReaction(target);
+      floatText(target, `引爆 ${Math.round(dmg)}`, 'crit');
+    }
+    await sleep(320);
+  }
+
+  async function runThundercloud(ev: BattleEvent): Promise<void> {
+    const target = ev.targetSide ?? ev.actorSide ?? 'enemy';
+    const dmg = ev.damage ?? 0;
+    const shield = ev.shieldGained ?? 0;
+    const pt = centerOf(target);
+    await castVfx({ element: 'lightning', from: { x: pt.x, y: Math.max(0, pt.y - 180) }, to: target, ms: 560 });
+    applyEvent(ev);
+    if (dmg > 0) {
+      hitReaction(target);
+      floatText(target, `雷雲 ${Math.round(dmg)}`, 'dmg');
+    } else if (shield > 0) {
+      floatText(target, `盾 +${Math.round(shield)}`, 'info');
+    }
+    await sleep(280);
+  }
+
+  async function runRecoil(ev: BattleEvent): Promise<void> {
+    const side = ev.targetSide ?? ev.actorSide;
+    const dmg = ev.damage ?? 0;
+    applyEvent(ev);
+    if (side && dmg > 0) {
+      hitReaction(side);
+      floatText(side, `反噬 ${Math.round(dmg)}`, 'dmg');
+    }
+    await sleep(240);
+  }
+
+  async function runReflect(ev: BattleEvent): Promise<void> {
+    const actor = ev.actorSide ?? 'player';
+    const target = ev.targetSide ?? other(actor);
+    const dmg = ev.damage ?? 0;
+    play(actor, 'skill');
+    await castVfx({ element: ev.element ?? 'earth', variant: 'barrier', from: actor, to: target, ms: 620 });
+    applyEvent(ev);
+    if (dmg > 0) {
+      hitReaction(target);
+      floatText(target, `反彈 ${Math.round(dmg)}`, 'dmg');
+    }
+    await sleep(280);
   }
 
   async function playAll(): Promise<void> {
@@ -317,6 +424,16 @@ export function mountBattleView(container: HTMLElement, options: BattleViewOptio
       addLog(ev);
       if (ACTION_TYPES.has(ev.type)) {
         await runAction(ev);
+      } else if (ev.type === 'revive') {
+        await runRevive(ev);
+      } else if (ev.type === 'detonate') {
+        await runDetonate(ev);
+      } else if (ev.type === 'thundercloud_tick') {
+        await runThundercloud(ev);
+      } else if (ev.type === 'recoil') {
+        await runRecoil(ev);
+      } else if (ev.type === 'reflect') {
+        await runReflect(ev);
       } else {
         applyEvent(ev);
         const d = ev.damage ?? 0;

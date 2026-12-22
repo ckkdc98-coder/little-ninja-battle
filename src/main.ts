@@ -105,7 +105,7 @@ function launchBattle(): void {
   const result = simulateBattle(
     { profile: PLAYER_PROFILE, skills: playerSkills },
     { profile: enemy, skills: enemySkills },
-    { seed: generateBattleSeed() },
+    { seed: generateBattleSeed(), enableSchoolPassives: true },
   );
 
   view = 'battle';

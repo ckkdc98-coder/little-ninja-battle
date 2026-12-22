@@ -39,6 +39,23 @@ export const STATUS_ICON_INDEX: Record<StatusEffectType, number> = {
   dodge_up: 17,
   block_up: 3,
   crit_up: 0,
+  drunk: 13,
+  daze: 6,
+  weak: 23,
+  invincible: 3,
+  double_chakra: 20,
+  five_elem_seal: 15,
+  dead_demon: 16,
+  clay_bomb: 2,
+  death_mirage: 14,
+  bloodboil: 1,
+  sunset: 0,
+  mist_hide: 4,
+  thundercloud: 22,
+  eight_gates: 19,
+  cursed_seal: 18,
+  snared: 8,
+  charm: 16,
 };
 
 export function clampPct(v: number): number {

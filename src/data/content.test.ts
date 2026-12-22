@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   ALL_ELEMENTS,
   ALL_ROLES,
-  ALL_TIMINGS,
+  AUTHENTIC_TIMINGS,
   MAX_LOADOUT_CHAKRA,
   UNLOCKED_SKILL_SLOTS,
 } from '../engine/constants';
 import { simulateBattle } from '../engine/battleEngine';
 import { resolveLoadoutSkills, validateLoadout } from '../engine/loadout';
-import type { StatusEffectType } from '../types/battle';
+import type { SpecialMechanicId, StatusEffectType } from '../types/battle';
 import {
   ASSET_PATHS,
   SKILL_ICON_SHEET,
@@ -22,10 +22,53 @@ import { ENEMIES, PLAYER_PROFILE, getEnemyById } from './enemies';
 import { DEFAULT_LOADOUT_PAGES, cloneDefaultLoadoutPages } from './presets';
 import { SKILL_MAP, SKILLS, getSkillById } from './skills';
 
+const EXPECTED_MECHANICS: readonly SpecialMechanicId[] = [
+  'fireball',
+  'balsam',
+  'bloodboil',
+  'sunset',
+  'mist_hide',
+  'giant_waterfall',
+  'crystal_blade',
+  'prayer',
+  'great_mud_river',
+  'detonating_clay',
+  'earth_prison',
+  'mud_wall',
+  'thunderfall',
+  'chidori',
+  'static_field',
+  'flying_thunder_god',
+  'quickstep',
+  'windstorm_array',
+  'gale_palm',
+  'rasengan',
+  'lotus',
+  'great_strength',
+  'eight_trigram',
+  'eight_gates',
+  'puppet',
+  'bomb',
+  'liquor',
+  'snared',
+  'tailed_beast_heart',
+  'cursed_seal',
+  'five_elem_seal',
+  'dead_demon',
+  'assassinate',
+  'substitution',
+  'sexy_technique',
+  'death_mirage',
+  'mystical_palm',
+  'pre_healing',
+  'chakra_blade',
+  'creation_rebirth',
+];
+
 describe('skills catalog (src/data/skills.ts)', () => {
-  it('contains 24 unique skills covering all 10 elements, 4 roles, and 10 timings', () => {
-    expect(SKILLS.length).toBeGreaterThanOrEqual(24);
-    expect(SKILL_MAP.size).toBe(SKILLS.length);
+  it('contains 40 authentic unique skills covering 10 elements × 4, 4 roles, 8 authentic timings, and all 24 icon tiles', () => {
+    expect(SKILLS.length).toBe(40);
+    expect(SKILL_MAP.size).toBe(40);
 
     const ids = new Set(SKILLS.map((s) => s.id));
     expect(ids.size).toBe(SKILLS.length);
@@ -33,7 +76,7 @@ describe('skills catalog (src/data/skills.ts)', () => {
     expect(SKILL_ICON_SHEET.cols).toBe(6);
     expect(SKILL_ICON_SHEET.rows).toBe(4);
     const expectedTileCount = SKILL_ICON_SHEET.cols * SKILL_ICON_SHEET.rows;
-    expect(SKILLS.length).toBe(expectedTileCount);
+    expect(expectedTileCount).toBe(24);
     const spriteIndices = new Set(SKILLS.map((s) => s.spriteIndex));
     for (const skill of SKILLS) {
       expect(Number.isInteger(skill.spriteIndex)).toBe(true);
@@ -47,15 +90,30 @@ describe('skills catalog (src/data/skills.ts)', () => {
     const elementCounts = new Map<string, number>();
     const roleCounts = new Map<string, number>();
     const timingCounts = new Map<string, number>();
+    const mechanics = new Set<SpecialMechanicId>();
 
     for (const skill of SKILLS) {
-      expect(skill.chakraCost).toBeGreaterThanOrEqual(30);
+      expect(skill.chakraCost).toBeGreaterThanOrEqual(0);
       expect(skill.chakraCost).toBeLessThanOrEqual(150);
       expect(skill.triggerRate).toBeGreaterThanOrEqual(1);
       expect(skill.triggerRate).toBeLessThanOrEqual(100);
       expect(skill.name.trim().length).toBeGreaterThan(0);
+      expect((skill.englishName ?? '').trim().length).toBeGreaterThan(0);
       expect(skill.description.trim().length).toBeGreaterThan(0);
       expect(skill.iconEmoji.trim().length).toBeGreaterThan(0);
+      expect(skill.specialMechanic).toBeTruthy();
+      expect(skill.dataSource).toBe('xxrz_wiki');
+      expect(['fandom_wiki', 'guide_8090', 'estimated']).toContain(
+        skill.chakraSource,
+      );
+      if (skill.chakraSource === 'estimated') {
+        expect((skill.estimateNote ?? '').trim().length).toBeGreaterThan(0);
+      }
+      if (skill.wikiDurationSec !== undefined) {
+        expect(skill.wikiDurationSec).toBeGreaterThan(0);
+        expect((skill.estimateNote ?? '').trim().length).toBeGreaterThan(0);
+      }
+      mechanics.add(skill.specialMechanic!);
       expect(getSkillById(skill.id)).toBe(skill);
 
       elementCounts.set(skill.element, (elementCounts.get(skill.element) ?? 0) + 1);
@@ -63,27 +121,30 @@ describe('skills catalog (src/data/skills.ts)', () => {
       timingCounts.set(skill.timing, (timingCounts.get(skill.timing) ?? 0) + 1);
     }
 
+    expect(mechanics).toEqual(new Set(EXPECTED_MECHANICS));
+
     for (const element of ALL_ELEMENTS) {
-      expect(elementCounts.get(element) ?? 0).toBeGreaterThanOrEqual(2);
+      expect(elementCounts.get(element)).toBe(4);
     }
 
     for (const role of ALL_ROLES) {
       expect(roleCounts.get(role) ?? 0).toBeGreaterThanOrEqual(2);
     }
 
-    for (const timing of ALL_TIMINGS) {
+    for (const timing of AUTHENTIC_TIMINGS) {
       expect(timingCounts.get(timing) ?? 0).toBeGreaterThanOrEqual(1);
     }
+    expect(timingCounts.size).toBe(AUTHENTIC_TIMINGS.length);
 
     const onAttackSkills = SKILLS.filter((s) => s.timing === 'on_attack');
-    expect(onAttackSkills.length).toBeGreaterThanOrEqual(7);
+    expect(onAttackSkills.length).toBe(12);
     for (const skill of onAttackSkills) {
-      expect(skill.triggerRate).toBeGreaterThanOrEqual(28);
-      expect(skill.triggerRate).toBeLessThanOrEqual(52);
+      expect(skill.triggerRate).toBeGreaterThanOrEqual(15);
+      expect(skill.triggerRate).toBeLessThanOrEqual(33);
     }
   });
 
-  it('covers all major combat status and direct skill mechanics', () => {
+  it('covers all authentic combat statuses and direct bespoke skill parameters', () => {
     const usedStatuses = new Set<StatusEffectType>();
     for (const skill of SKILLS) {
       for (const s of skill.selfStatuses ?? []) usedStatuses.add(s.type);
@@ -93,45 +154,58 @@ describe('skills catalog (src/data/skills.ts)', () => {
     const requiredStatuses: StatusEffectType[] = [
       'burn',
       'poison',
-      'bleed',
       'regen',
       'stun',
       'freeze',
-      'seal',
-      'atk_up',
       'def_down',
-      'haste',
       'slow',
-      'dodge_up',
-      'block_up',
-      'crit_up',
+      'drunk',
+      'daze',
+      'weak',
+      'invincible',
+      'double_chakra',
+      'five_elem_seal',
+      'dead_demon',
+      'clay_bomb',
+      'death_mirage',
+      'bloodboil',
+      'sunset',
+      'mist_hide',
+      'thundercloud',
+      'eight_gates',
+      'cursed_seal',
+      'snared',
+      'charm',
     ];
     for (const status of requiredStatuses) {
       expect(usedStatuses.has(status)).toBe(true);
     }
 
-    expect(SKILLS.some((s) => (s.shieldAmount ?? 0) > 0)).toBe(true);
     expect(SKILLS.some((s) => (s.shieldMaxHpRatio ?? 0) > 0)).toBe(true);
-    expect(SKILLS.some((s) => (s.healAmount ?? 0) > 0)).toBe(true);
     expect(SKILLS.some((s) => (s.healMaxHpRatio ?? 0) > 0)).toBe(true);
-    expect(SKILLS.some((s) => (s.bonusCritRate ?? 0) > 0)).toBe(true);
-    expect(SKILLS.some((s) => (s.bonusCritMultiplier ?? 0) > 0)).toBe(true);
-    expect(SKILLS.some((s) => s.guaranteedHit === true)).toBe(true);
-    expect(SKILLS.some((s) => (s.chakraRestore ?? 0) > 0)).toBe(true);
-    expect(SKILLS.some((s) => (s.chakraDrain ?? 0) > 0)).toBe(true);
-    expect(SKILLS.some((s) => s.cleanseDebuffs === true)).toBe(true);
+    expect(SKILLS.some((s) => (s.healMissingHpRatio ?? 0) > 0)).toBe(true);
+    expect(SKILLS.some((s) => (s.lifestealRatio ?? 0) > 0)).toBe(true);
+    expect(SKILLS.some((s) => (s.recoilDamageRatio ?? 0) > 0)).toBe(true);
+    expect(SKILLS.some((s) => (s.targetMaxHpDamageRatio ?? 0) > 0)).toBe(true);
+    expect(SKILLS.some((s) => (s.chakraDrainMaxRatio ?? 0) > 0)).toBe(true);
+    expect(SKILLS.some((s) => s.chakraDrainFromTargetMax === true)).toBe(true);
+    expect(SKILLS.some((s) => s.chakraDrainSteal === true)).toBe(true);
+    expect(SKILLS.some((s) => s.isRanged === true)).toBe(true);
+    expect(SKILLS.some((s) => s.isInternalRoll === true)).toBe(true);
+    expect(SKILLS.some((s) => s.requiresSelfDebuff === true)).toBe(true);
+    expect(SKILLS.some((s) => s.requiresTargetBuff === true)).toBe(true);
   });
 
-  it('includes at least 6 high-cost skills that exceed MAX_LOADOUT_CHAKRA when stacked', () => {
-    const highCostSkills = SKILLS.filter((s) => s.chakraCost >= 110);
+  it('includes high-cost skills whose top 10 exceed MAX_LOADOUT_CHAKRA when stacked', () => {
+    const highCostSkills = SKILLS.filter((s) => s.chakraCost >= 105);
     expect(highCostSkills.length).toBeGreaterThanOrEqual(6);
 
-    const topSixIds = [...SKILLS]
+    const topTenIds = [...SKILLS]
       .sort((a, b) => b.chakraCost - a.chakraCost)
       .slice(0, UNLOCKED_SKILL_SLOTS)
       .map((s) => s.id);
 
-    const validation = validateLoadout(topSixIds, SKILL_MAP);
+    const validation = validateLoadout(topTenIds, SKILL_MAP);
     expect(validation.totalChakraCost).toBeGreaterThan(MAX_LOADOUT_CHAKRA);
     expect(validation.isOverBudget).toBe(true);
     expect(validation.valid).toBe(false);
@@ -160,6 +234,11 @@ describe('player and enemy profiles (src/data/enemies.ts)', () => {
       for (const skillId of enemy.skillIds) {
         expect(SKILL_MAP.has(skillId)).toBe(true);
       }
+      const enemyValidation = validateLoadout(enemy.skillIds, SKILL_MAP);
+      expect(enemyValidation.valid).toBe(true);
+      expect(enemyValidation.totalChakraCost).toBeLessThanOrEqual(
+        MAX_LOADOUT_CHAKRA,
+      );
       loadoutSignatures.add([...enemy.skillIds].sort().join(','));
       expect(getEnemyById(enemy.id)).toBe(enemy);
     }
@@ -195,10 +274,17 @@ describe('preset loadout pages (src/data/presets.ts)', () => {
     const activeTimingsPage2 = v2.timingBreakdown.filter((t) => t.skillCount > 0);
     expect(activeTimingsPage2.length).toBeGreaterThanOrEqual(5);
 
+    const activeTimingsPage3 = v3.timingBreakdown.filter((t) => t.skillCount > 0);
+    expect(activeTimingsPage3.some((t) => t.timing === 'before_hit')).toBe(true);
+    expect(activeTimingsPage3.some((t) => t.timing === 'on_damaged')).toBe(true);
+    expect(activeTimingsPage3.some((t) => t.timing === 'on_death')).toBe(true);
+
+    const originalPage1Length = DEFAULT_LOADOUT_PAGES[0].skillIds.length;
+    expect(originalPage1Length).toBeGreaterThanOrEqual(6);
     const cloned = cloneDefaultLoadoutPages();
     expect(cloned).toEqual(DEFAULT_LOADOUT_PAGES);
     cloned[0].skillIds.pop();
-    expect(DEFAULT_LOADOUT_PAGES[0].skillIds).toHaveLength(6);
+    expect(DEFAULT_LOADOUT_PAGES[0].skillIds).toHaveLength(originalPage1Length);
   });
 });
 
@@ -336,7 +422,9 @@ describe('assets fallback helper (src/data/assets.ts)', () => {
 });
 
 describe('battle integration with real content', () => {
-  it('simulates all 9 preset x enemy matchups with consistent stats and turn logs', () => {
+  it('simulates all 9 preset x enemy matchups with consistent stats and distinct signatures', () => {
+    const matchupSignatures = new Set<string>();
+
     for (const page of DEFAULT_LOADOUT_PAGES) {
       const playerSkills = resolveLoadoutSkills(page.skillIds, SKILL_MAP);
 
@@ -354,8 +442,14 @@ describe('battle integration with real content', () => {
         expect(result.events.some((e) => /^\[第\d+回合\]/.test(e.log))).toBe(true);
         expect(result.playerStats.damageDealt).toBe(result.enemyStats.damageTaken);
         expect(result.enemyStats.damageDealt).toBe(result.playerStats.damageTaken);
+
+        matchupSignatures.add(
+          `${result.winner}:${result.totalTurns}:${result.playerStats.damageDealt}:${result.enemyStats.damageDealt}:${result.finalPlayer.hp}:${result.finalEnemy.hp}`,
+        );
       }
     }
+
+    expect(matchupSignatures.size).toBe(9);
   });
 
   it('produces observably different triggered skills and outcomes across presets on the same seed', () => {

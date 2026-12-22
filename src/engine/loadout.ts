@@ -86,9 +86,15 @@ function computeEstimatedMetrics(
 
     const rateFactor = Math.min(1, Math.max(0.15, skill.triggerRate / 100));
 
-    // Offense contribution: direct damage, bonus crit, offensive buffs/debuffs, DoT
+    // Offense contribution: direct damage, max-HP ratio damage, bonus crit, offensive buffs/debuffs, DoT
     if (skill.damageMultiplier && skill.damageMultiplier > 0) {
       rawOffense += skill.damageMultiplier * 18 * rateFactor;
+    }
+    const targetMaxHpRatio =
+      skill.targetMaxHpDamageRatio ??
+      (skill.specialMechanic === 'great_strength' ? 0.07 : 0);
+    if (targetMaxHpRatio > 0) {
+      rawOffense += targetMaxHpRatio * 220 * rateFactor;
     }
     if (skill.bonusCritRate) {
       rawOffense += skill.bonusCritRate * 0.2 * rateFactor;
@@ -96,21 +102,73 @@ function computeEstimatedMetrics(
     if (skill.bonusCritMultiplier) {
       rawOffense += skill.bonusCritMultiplier * 16 * rateFactor;
     }
+    const recoilRatio =
+      skill.recoilDamageRatio ??
+      (skill.specialMechanic === 'rasengan' ? 0.3 : 0);
+    if (recoilRatio > 0) {
+      rawSustain -= recoilRatio * 8 * rateFactor;
+    }
 
-    let isControlSkill = skill.role === 'control' || (skill.chakraDrain ?? 0) > 0;
+    const drainMaxRatio =
+      skill.chakraDrainMaxRatio ??
+      (skill.specialMechanic === 'chakra_blade'
+        ? 0.15
+        : skill.specialMechanic === 'earth_prison'
+          ? 0.03
+          : 0);
+    const drainSteal =
+      skill.chakraDrainSteal ?? skill.specialMechanic === 'earth_prison';
+
+    let isControlSkill =
+      skill.role === 'control' ||
+      (skill.chakraDrain ?? 0) > 0 ||
+      drainMaxRatio > 0;
+
+    if (
+      skill.specialMechanic === 'giant_waterfall' ||
+      skill.specialMechanic === 'great_mud_river' ||
+      skill.specialMechanic === 'earth_prison' ||
+      skill.specialMechanic === 'sexy_technique' ||
+      skill.specialMechanic === 'five_elem_seal' ||
+      skill.specialMechanic === 'dead_demon' ||
+      skill.specialMechanic === 'eight_trigram' ||
+      skill.specialMechanic === 'snared' ||
+      skill.specialMechanic === 'great_strength' ||
+      skill.specialMechanic === 'crystal_blade'
+    ) {
+      isControlSkill = true;
+    }
+
+    if (
+      skill.specialMechanic === 'detonating_clay' ||
+      skill.specialMechanic === 'flying_thunder_god' ||
+      skill.specialMechanic === 'quickstep'
+    ) {
+      rawOffense += 16 * rateFactor;
+    }
 
     for (const status of skill.selfStatuses ?? []) {
       if (status.type === 'atk_up' || status.type === 'crit_up') {
         rawOffense += (status.magnitude * 0.35 + status.duration * 3) * rateFactor;
       }
-      if (status.type === 'haste') {
-        rawOffense += status.magnitude * 0.25 * rateFactor;
+      if (status.type === 'haste' || status.type === 'eight_gates') {
+        rawOffense += Math.max(10, status.magnitude * 0.25) * rateFactor;
+      }
+      if (
+        status.type === 'bloodboil' ||
+        status.type === 'sunset' ||
+        status.type === 'cursed_seal'
+      ) {
+        rawOffense += 14 * rateFactor;
       }
       if (status.type === 'regen') {
         rawSustain += (status.magnitude * status.duration * 0.14) * rateFactor;
       }
       if (status.type === 'dodge_up' || status.type === 'block_up') {
         rawDefense += (status.magnitude * 0.55 + status.duration * 4) * rateFactor;
+      }
+      if (status.type === 'invincible' || status.type === 'mist_hide') {
+        rawDefense += 18 * rateFactor;
       }
     }
 
@@ -124,6 +182,14 @@ function computeEstimatedMetrics(
         rawOffense +=
           status.magnitude * status.duration * 0.11 * rateFactor * chanceFactor;
       }
+      if (
+        status.type === 'death_mirage' ||
+        status.type === 'thundercloud' ||
+        status.type === 'clay_bomb' ||
+        status.type === 'drunk'
+      ) {
+        rawOffense += 14 * rateFactor * chanceFactor;
+      }
       if (status.type === 'def_down') {
         rawOffense += status.magnitude * 0.4 * rateFactor * chanceFactor;
       }
@@ -131,7 +197,13 @@ function computeEstimatedMetrics(
         status.type === 'stun' ||
         status.type === 'freeze' ||
         status.type === 'seal' ||
-        status.type === 'slow'
+        status.type === 'slow' ||
+        status.type === 'daze' ||
+        status.type === 'charm' ||
+        status.type === 'five_elem_seal' ||
+        status.type === 'dead_demon' ||
+        status.type === 'double_chakra' ||
+        status.type === 'snared'
       ) {
         isControlSkill = true;
         rawDefense += 8 * rateFactor * chanceFactor;
@@ -142,28 +214,67 @@ function computeEstimatedMetrics(
       controlCount += 1;
     }
 
-    // Sustain contribution: heals, chakra recovery, debuff cleanse
+    // Sustain contribution: heals, missing-HP heals, lifesteal, chakra recovery/steal, debuff cleanse, revival
     if (skill.healAmount) {
       rawSustain += skill.healAmount * 0.12 * rateFactor;
     }
-    if (skill.healMaxHpRatio) {
-      rawSustain += skill.healMaxHpRatio * 190 * rateFactor;
+    const healMaxHpRatio =
+      skill.healMaxHpRatio ??
+      (skill.specialMechanic === 'pre_healing' ? 0.06 : 0);
+    if (healMaxHpRatio > 0) {
+      rawSustain += healMaxHpRatio * 190 * rateFactor;
+    }
+    const healMissingRatio =
+      skill.healMissingHpRatio ??
+      (skill.specialMechanic === 'mystical_palm' ? 0.11 : 0);
+    if (healMissingRatio > 0) {
+      rawSustain += healMissingRatio * 180 * rateFactor;
+    }
+    const lifestealRatio =
+      skill.lifestealRatio ??
+      (skill.specialMechanic === 'assassinate' ? 0.5 : 0);
+    if (lifestealRatio > 0) {
+      rawSustain +=
+        lifestealRatio * (skill.damageMultiplier || 1) * 28 * rateFactor;
     }
     if (skill.chakraRestore) {
       rawSustain += skill.chakraRestore * 0.12 * rateFactor;
     }
-    if (skill.cleanseDebuffs) {
+    if (drainMaxRatio > 0) {
+      rawOffense += drainMaxRatio * 80 * rateFactor;
+      if (drainSteal) {
+        rawSustain += drainMaxRatio * 120 * rateFactor;
+      }
+    }
+    if (
+      skill.cleanseDebuffs ||
+      skill.specialMechanic === 'tailed_beast_heart' ||
+      skill.specialMechanic === 'mystical_palm' ||
+      skill.specialMechanic === 'pre_healing'
+    ) {
       rawSustain += 14 * rateFactor;
+    }
+    if (
+      skill.timing === 'on_death' ||
+      skill.specialMechanic === 'creation_rebirth'
+    ) {
+      rawSustain += 22 * rateFactor;
+      rawDefense += 14 * rateFactor;
     }
 
     // Defense contribution: shields & reactive counter/survival timings
     if (skill.shieldAmount) {
       rawDefense += skill.shieldAmount * 0.13 * rateFactor;
     }
-    if (skill.shieldMaxHpRatio) {
-      rawDefense += skill.shieldMaxHpRatio * 200 * rateFactor;
+    const shieldMaxHpRatio =
+      skill.shieldMaxHpRatio ??
+      (skill.specialMechanic === 'static_field' ? 0.18 : 0);
+    if (shieldMaxHpRatio > 0) {
+      rawDefense += shieldMaxHpRatio * 200 * rateFactor;
     }
     if (
+      skill.timing === 'before_hit' ||
+      skill.timing === 'before_enemy_turn' ||
       skill.timing === 'on_damaged' ||
       skill.timing === 'on_dodge' ||
       skill.timing === 'on_block' ||
@@ -239,7 +350,7 @@ export function validateLoadout(
   }
 
   const totalChakraCost = resolvedAll.reduce(
-    (sum, skill) => sum + skill.chakraCost,
+    (sum, skill) => sum + Math.max(0, skill.chakraCost),
     0,
   );
   const isOverBudget = totalChakraCost > MAX_LOADOUT_CHAKRA;
